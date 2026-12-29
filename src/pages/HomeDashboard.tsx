@@ -1,0 +1,271 @@
+import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { MapPin, Moon, Sunrise, Sunset, ShieldAlert, Sparkles, Clock } from 'lucide-react';
+import type { Language, LunarPhase } from '../types/panchapakshi';
+import {
+  ACTIVITY_LABELS,
+  BIRD_LABELS,
+  LUNAR_PHASE_LABELS,
+  PLANET_LABELS,
+  WEEKDAY_LABELS,
+} from '../i18n/labels';
+import type { DailyCalculationBundle } from '../services/calculationOrchestrator';
+import { formatTimeInZone } from '../services/solarService';
+
+interface HomeDashboardProps {
+  lang: Language;
+  bundle: DailyCalculationBundle | null;
+  lunarPhase: LunarPhase;
+  lunarSource: 'astronomical' | 'manual' | 'unavailable';
+  onToggleLunarPhase: (lp: LunarPhase) => void;
+  onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora') => void;
+}
+
+export const HomeDashboard: React.FC<HomeDashboardProps> = ({
+  lang,
+  bundle,
+  lunarPhase,
+  lunarSource,
+  onToggleLunarPhase,
+  onNavigate,
+}) => {
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const tz = bundle?.location.timezone ?? 'Asia/Kolkata';
+  const weekday = WEEKDAY_LABELS[now.getDay()];
+  const formattedDate = now.toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: tz,
+  });
+  const formattedTime = now.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+    timeZone: tz,
+  });
+
+  const nowMs = now.getTime();
+  const currentPakshi = bundle?.panchapakshiSlots.find(
+    (s) => nowMs >= s.startAt.getTime() && nowMs < s.endAt.getTime(),
+  );
+  const nextPakshi = bundle?.panchapakshiSlots.find((s) => s.startAt.getTime() > nowMs);
+  const currentHora = bundle?.horaSlots.find(
+    (h) => nowMs >= h.startAt.getTime() && nowMs < h.endAt.getTime(),
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Location & Live Clock Header */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-[#0F172A] to-[#0B1124] p-4 shadow-lg"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-amber-400">
+              <MapPin className="h-3.5 w-3.5" />
+              <span>{lang === 'ta' ? bundle?.location.name_ta : bundle?.location.name}</span>
+            </div>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-white tabular-nums">
+              {formattedTime}
+            </p>
+            <p className="text-xs text-slate-400">
+              {formattedDate} • {lang === 'ta' ? weekday.ta : weekday.en}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onToggleLunarPhase(lunarPhase === 'valarpirai' ? 'theipirai' : 'valarpirai')
+            }
+            className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-right hover:bg-amber-500/20"
+          >
+            <div className="flex items-center justify-end gap-1 text-[11px] text-amber-300">
+              <Moon className="h-3.5 w-3.5" />
+              <span>{lang === 'ta' ? 'பிறை' : 'Lunar'}</span>
+            </div>
+            <p className="text-xs font-semibold text-amber-100">
+              {lang === 'ta' ? LUNAR_PHASE_LABELS[lunarPhase].ta : LUNAR_PHASE_LABELS[lunarPhase].en}
+            </p>
+            <p className="text-[9px] text-amber-300/70">
+              {lunarSource === 'manual'
+                ? lang === 'ta'
+                  ? 'கைமுறை'
+                  : 'Manual'
+                : lunarSource === 'astronomical'
+                  ? lang === 'ta'
+                    ? 'வானியல்'
+                    : 'Auto'
+                  : 'Unavailable'}
+            </p>
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-800/80 pt-3 text-xs">
+          <div className="flex items-center gap-2 rounded-xl bg-slate-900/60 px-3 py-2">
+            <Sunrise className="h-4 w-4 text-amber-400" />
+            <div>
+              <p className="text-[10px] text-slate-400">{lang === 'ta' ? 'சூரிய உதயம்' : 'Sunrise'}</p>
+              <p className="font-semibold text-slate-100">
+                {formatTimeInZone(bundle?.solar.sunrise ?? null, tz, lang)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl bg-slate-900/60 px-3 py-2">
+            <Sunset className="h-4 w-4 text-orange-400" />
+            <div>
+              <p className="text-[10px] text-slate-400">{lang === 'ta' ? 'சூரிய அஸ்தமனம்' : 'Sunset'}</p>
+              <p className="font-semibold text-slate-100">
+                {formatTimeInZone(bundle?.solar.sunset ?? null, tz, lang)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* Prominent CURRENT STATUS Card */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.05 }}
+        className="rounded-2xl border border-amber-400/30 bg-[#0F172A] p-4 shadow-xl"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+            {lang === 'ta' ? 'தற்போதைய நிலை' : 'CURRENT STATUS'}
+          </span>
+          <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+            {lang === 'ta' ? BIRD_LABELS.vallooru.ta : BIRD_LABELS.vallooru.en}
+          </span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+            <p className="text-[11px] text-slate-400">
+              {lang === 'ta' ? 'பட்சி தொழில்' : 'Bird Activity'}
+            </p>
+            <p className="mt-1 text-lg font-bold text-amber-300">
+              {currentPakshi
+                ? lang === 'ta'
+                  ? ACTIVITY_LABELS[currentPakshi.activity].ta
+                  : ACTIVITY_LABELS[currentPakshi.activity].en
+                : '—'}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+            <p className="text-[11px] text-slate-400">
+              {lang === 'ta' ? 'தற்போதைய ஹோரை' : 'Current Hora'}
+            </p>
+            <p className="mt-1 text-lg font-bold text-slate-100">
+              {currentHora
+                ? lang === 'ta'
+                  ? PLANET_LABELS[currentHora.planet].ta
+                  : PLANET_LABELS[currentHora.planet].en
+                : '—'}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-slate-300">
+            <ShieldAlert
+              className={`h-4 w-4 ${currentPakshi?.isPadupakshi ? 'text-rose-400' : 'text-emerald-400'}`}
+            />
+            <span>{lang === 'ta' ? 'படுபட்சி நிலை' : 'Padupakshi Status'}</span>
+          </div>
+          <span
+            className={`font-semibold ${currentPakshi?.isPadupakshi ? 'text-rose-400' : 'text-emerald-400'}`}
+          >
+            {currentPakshi?.isPadupakshi
+              ? lang === 'ta'
+                ? 'ஆம் (தவிர்க்கவும்)'
+                : 'Active (Avoid)'
+              : lang === 'ta'
+                ? 'இல்லை'
+                : 'Clear'}
+          </span>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-amber-200">
+            <Clock className="h-4 w-4 text-amber-400" />
+            <span>{lang === 'ta' ? 'அடுத்த மாற்றம்' : 'Next Transition'}</span>
+          </div>
+          <span className="font-semibold text-amber-300">
+            {nextPakshi
+              ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
+              : '--:--'}
+          </span>
+        </div>
+      </motion.section>
+
+      {/* Favourable Overlap Highlight */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="rounded-2xl border border-emerald-500/25 bg-emerald-950/20 p-4"
+      >
+        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+          <Sparkles className="h-4 w-4" />
+          <span>
+            {lang === 'ta'
+              ? 'அரசு + சுப ஹோரை சாதகமான நேரம்'
+              : 'Arasu + Subha Hora Favourable Windows'}
+          </span>
+        </div>
+
+        {bundle && bundle.favourableWindows.length > 0 ? (
+          <div className="mt-2 space-y-1.5">
+            {bundle.favourableWindows.map((w, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between rounded-lg bg-emerald-950/40 px-3 py-2 text-xs"
+              >
+                <span className="font-medium text-emerald-200">
+                  {formatTimeInZone(w.startAt, tz, lang)} – {formatTimeInZone(w.endAt, tz, lang)}
+                </span>
+                <span className="text-emerald-300">
+                  {lang === 'ta' ? PLANET_LABELS[w.planet].ta : PLANET_LABELS[w.planet].en} (
+                  {w.durationMinutes}m)
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1.5 text-xs text-slate-300">
+            {lang === 'ta'
+              ? 'இன்று சாதகமான அரசு + சுப ஹோரை இணைப்பு இல்லை (அல்லது படுபட்சி நாள்).'
+              : 'No favourable Arasu + Subha Hora overlaps for this date/phase.'}
+          </p>
+        )}
+
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('calendar')}
+            className="rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/25"
+          >
+            {lang === 'ta' ? 'தினசரி அட்டவணை' : 'Daily Schedule'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('hora')}
+            className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+          >
+            {lang === 'ta' ? 'ஹோரை பார்க்க' : 'View Hora'}
+          </button>
+        </div>
+      </motion.section>
+    </div>
+  );
+};

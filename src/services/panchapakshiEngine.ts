@@ -1,0 +1,241 @@
+import { supabase } from '../lib/supabase';
+import type {
+  ActivityCode,
+  DayPart,
+  FinalStatus,
+  LunarPhase,
+  PanchapakshiSlot,
+} from '../types/panchapakshi';
+
+/**
+ * Explicit offline-only fallback schedules (used ONLY when Supabase is not configured).
+ */
+const OFFLINE_VALLOORU_ACTIVITIES: Record<
+  LunarPhase,
+  Record<number, Record<DayPart, ActivityCode[]>>
+> = {
+  valarpirai: {
+    0: {
+      day: ['oon', 'nadai', 'arasu', 'thuyil', 'saavu'],
+      night: ['saavu', 'nadai', 'thuyil', 'oon', 'arasu'],
+    },
+    1: {
+      day: ['saavu', 'oon', 'nadai', 'arasu', 'thuyil'],
+      night: ['nadai', 'thuyil', 'oon', 'arasu', 'saavu'],
+    },
+    2: {
+      day: ['oon', 'nadai', 'arasu', 'thuyil', 'saavu'],
+      night: ['saavu', 'nadai', 'thuyil', 'oon', 'arasu'],
+    },
+    3: {
+      day: ['saavu', 'oon', 'nadai', 'arasu', 'thuyil'],
+      night: ['nadai', 'thuyil', 'oon', 'arasu', 'saavu'],
+    },
+    4: {
+      day: ['thuyil', 'saavu', 'oon', 'nadai', 'arasu'],
+      night: ['thuyil', 'oon', 'arasu', 'saavu', 'nadai'],
+    },
+    5: {
+      day: ['arasu', 'thuyil', 'saavu', 'oon', 'nadai'],
+      night: ['oon', 'arasu', 'saavu', 'nadai', 'thuyil'],
+    },
+    6: {
+      day: ['nadai', 'arasu', 'thuyil', 'saavu', 'oon'],
+      night: ['arasu', 'saavu', 'nadai', 'thuyil', 'oon'],
+    },
+  },
+  theipirai: {
+    0: {
+      day: ['nadai', 'oon', 'saavu', 'thuyil', 'arasu'],
+      night: ['oon', 'thuyil', 'nadai', 'saavu', 'arasu'],
+    },
+    1: {
+      day: ['thuyil', 'arasu', 'nadai', 'oon', 'saavu'],
+      night: ['saavu', 'arasu', 'oon', 'thuyil', 'nadai'],
+    },
+    2: {
+      day: ['nadai', 'oon', 'saavu', 'thuyil', 'arasu'],
+      night: ['oon', 'thuyil', 'nadai', 'saavu', 'arasu'],
+    },
+    3: {
+      day: ['saavu', 'thuyil', 'arasu', 'nadai', 'oon'],
+      night: ['thuyil', 'nadai', 'saavu', 'arasu', 'oon'],
+    },
+    4: {
+      day: ['arasu', 'nadai', 'oon', 'saavu', 'thuyil'],
+      night: ['nadai', 'saavu', 'arasu', 'oon', 'nadai'],
+    },
+    5: {
+      day: ['oon', 'saavu', 'thuyil', 'arasu', 'nadai'],
+      night: ['arasu', 'oon', 'thuyil', 'nadai', 'saavu'],
+    },
+    6: {
+      day: ['thuyil', 'arasu', 'nadai', 'oon', 'saavu'],
+      night: ['saavu', 'arasu', 'oon', 'thuyil', 'nadai'],
+    },
+  },
+};
+
+const OFFLINE_PADUPAKSHI_MAP: Record<LunarPhase, Record<number, { day: boolean; night: boolean }>> = {
+  valarpirai: {
+    4: { day: true, night: true },
+    6: { day: true, night: true },
+  },
+  theipirai: {
+    2: { day: true, night: true },
+  },
+};
+
+const OFFLINE_ADHIKARA_MAP: Record<LunarPhase, Record<number, { day: boolean; night: boolean }>> = {
+  valarpirai: {
+    0: { day: true, night: false },
+    2: { day: true, night: false },
+    5: { day: false, night: true },
+  },
+  theipirai: {
+    0: { day: false, night: true },
+    5: { day: true, night: false },
+  },
+};
+
+const ACTIVITY_TA_TO_CODE: Record<string, ActivityCode> = {
+  அரசு: 'arasu',
+  ஊண்: 'oon',
+  நடை: 'nadai',
+  துயில்: 'thuyil',
+  சாவு: 'saavu',
+};
+
+const WEEKDAY_TA = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+
+function resolveFinalStatus(
+  activity: ActivityCode,
+  isPadupakshi: boolean,
+  isAdhikaraPakshi: boolean,
+): FinalStatus {
+  if (isPadupakshi) return 'padupakshi';
+  if (activity === 'arasu') {
+    return isAdhikaraPakshi ? 'adhikara_arasu' : 'ordinary_arasu';
+  }
+  return 'normal';
+}
+
+/**
+ * Computes the 10 Panchapakshi intervals (5 daytime + 5 nighttime) for Vallooru.
+ * Primary authority: `pp_source_schedules` + `pp_padupakshi_rules` in Supabase.
+ * Does NOT silently substitute fallback data if a database query fails.
+ */
+export async function calculateVallooruIntervals(params: {
+  sunrise: Date;
+  sunset: Date;
+  nextSunrise: Date;
+  weekdayIndex: number;
+  lunarPhase: LunarPhase;
+}): Promise<PanchapakshiSlot[]> {
+  const { sunrise, sunset, nextSunrise, weekdayIndex, lunarPhase } = params;
+
+  const dayDurationMs = sunset.getTime() - sunrise.getTime();
+  const nightDurationMs = nextSunrise.getTime() - sunset.getTime();
+  const dayStepMs = dayDurationMs / 5;
+  const nightStepMs = nightDurationMs / 5;
+
+  let dayActivities: ActivityCode[];
+  let nightActivities: ActivityCode[];
+  let paduDay = false;
+  let paduNight = false;
+  let adhikaraDay = false;
+  let adhikaraNight = false;
+
+  if (supabase) {
+    const lunarTa = lunarPhase === 'valarpirai' ? 'வளர்பிறை' : 'தேய்பிறை';
+    const weekdayTa = WEEKDAY_TA[weekdayIndex];
+
+    const [{ data: schedData, error: schedError }, { data: rulesData, error: rulesError }] =
+      await Promise.all([
+        supabase
+          .from('pp_source_schedules')
+          .select('part_ta, slot_index, activity_ta, fill_hex, padupakshi_raw')
+          .eq('bird_ta', 'வல்லூறு')
+          .eq('lunar_phase_ta', lunarTa)
+          .eq('weekday_ta', weekdayTa)
+          .order('slot_index', { ascending: true }),
+        supabase
+          .from('pp_padupakshi_rules')
+          .select('part, is_padupakshi, is_adhikara_pakshi')
+          .eq('bird_code', 'vallooru')
+          .eq('lunar_phase', lunarPhase)
+          .eq('weekday_index', weekdayIndex),
+      ]);
+
+    if (schedError) {
+      throw new Error(`Failed to load pp_source_schedules: ${schedError.message}`);
+    }
+    if (rulesError) {
+      throw new Error(`Failed to load pp_padupakshi_rules: ${rulesError.message}`);
+    }
+    if (!schedData || schedData.length !== 10) {
+      throw new Error(
+        `Expected 10 rows in pp_source_schedules for ${lunarTa} ${weekdayTa}, got ${schedData?.length ?? 0}`,
+      );
+    }
+
+    const dayRows = schedData.filter((r) => r.part_ta === 'பகல்');
+    const nightRows = schedData.filter((r) => r.part_ta === 'இரவு');
+
+    dayActivities = dayRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
+    nightActivities = nightRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
+
+    const dayRule = rulesData?.find((r) => r.part === 'day');
+    const nightRule = rulesData?.find((r) => r.part === 'night');
+
+    paduDay = dayRule?.is_padupakshi ?? dayRows.some((r) => r.padupakshi_raw === 'ஆம்' || r.fill_hex === '#FFFF2020');
+    paduNight = nightRule?.is_padupakshi ?? nightRows.some((r) => r.padupakshi_raw === 'ஆம்' || r.fill_hex === '#FFFF2020');
+    adhikaraDay = dayRule?.is_adhikara_pakshi ?? dayRows.some((r) => r.fill_hex === '#FFFFF200');
+    adhikaraNight = nightRule?.is_adhikara_pakshi ?? nightRows.some((r) => r.fill_hex === '#FFFFF200');
+  } else {
+    dayActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].day;
+    nightActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].night;
+    const padu = OFFLINE_PADUPAKSHI_MAP[lunarPhase][weekdayIndex] ?? { day: false, night: false };
+    const adhikara = OFFLINE_ADHIKARA_MAP[lunarPhase][weekdayIndex] ?? { day: false, night: false };
+    paduDay = padu.day;
+    paduNight = padu.night;
+    adhikaraDay = adhikara.day;
+    adhikaraNight = adhikara.night;
+  }
+
+  const slots: PanchapakshiSlot[] = [];
+
+  for (let i = 0; i < 5; i++) {
+    const startAt = new Date(sunrise.getTime() + i * dayStepMs);
+    const endAt = i === 4 ? sunset : new Date(sunrise.getTime() + (i + 1) * dayStepMs);
+    const activity = dayActivities[i];
+    slots.push({
+      slotIndex: i + 1,
+      part: 'day',
+      startAt,
+      endAt,
+      activity,
+      isPadupakshi: paduDay,
+      isAdhikaraPakshi: adhikaraDay,
+      finalStatus: resolveFinalStatus(activity, paduDay, adhikaraDay),
+    });
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const startAt = new Date(sunset.getTime() + i * nightStepMs);
+    const endAt = i === 4 ? nextSunrise : new Date(sunset.getTime() + (i + 1) * nightStepMs);
+    const activity = nightActivities[i];
+    slots.push({
+      slotIndex: i + 1,
+      part: 'night',
+      startAt,
+      endAt,
+      activity,
+      isPadupakshi: paduNight,
+      isAdhikaraPakshi: adhikaraNight,
+      finalStatus: resolveFinalStatus(activity, paduNight, adhikaraNight),
+    });
+  }
+
+  return slots;
+}

@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react';
+import { BottomNav } from './components/BottomNav';
+import { HomeDashboard } from './pages/HomeDashboard';
+import { DailyCalendarPage } from './pages/DailyCalendarPage';
+import { PanchapakshiPage } from './pages/PanchapakshiPage';
+import { HoraPage } from './pages/HoraPage';
+import { SettingsPage } from './pages/SettingsPage';
+import type { Language, LunarPhase, NavTab } from './types/panchapakshi';
+import {
+  DEFAULT_COIMBATORE_LOCATION,
+  getDefaultLocation,
+  type LocationConfig,
+} from './services/locationService';
+import {
+  runDailyCalculation,
+  type DailyCalculationBundle,
+} from './services/calculationOrchestrator';
+import { calculateSolarTimes } from './services/solarService';
+import { calculateAstronomicalLunarPhase } from './services/lunarPhaseService';
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [lang, setLang] = useState<Language>('ta');
+  const [location, setLocation] = useState<LocationConfig>(DEFAULT_COIMBATORE_LOCATION);
+  const [lunarPhase, setLunarPhase] = useState<LunarPhase>('valarpirai');
+  const [lunarSource, setLunarSource] = useState<'astronomical' | 'manual' | 'unavailable'>('astronomical');
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [bundle, setBundle] = useState<DailyCalculationBundle | null>(null);
+
+  useEffect(() => {
+    getDefaultLocation().then(setLocation);
+  }, []);
+
+  useEffect(() => {
+    if (lunarSource === 'manual') return;
+    const solar = calculateSolarTimes(selectedDate, location.latitude, location.longitude);
+    const lunarRes = calculateAstronomicalLunarPhase(solar.sunrise);
+    if (lunarRes.phase) {
+      setLunarPhase(lunarRes.phase);
+      setLunarSource('astronomical');
+    } else {
+      setLunarSource('unavailable');
+    }
+  }, [location, selectedDate, lunarSource]);
+
+  useEffect(() => {
+    let active = true;
+    runDailyCalculation({
+      location,
+      calcDate: selectedDate,
+      lunarPhase,
+    }).then((res) => {
+      if (active) setBundle(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [location, selectedDate, lunarPhase]);
+
+  return (
+    <div className="min-h-screen bg-[#070B19] text-slate-100 pb-24">
+      {/* Top App Bar */}
+      <header className="sticky top-0 z-40 border-b border-amber-500/15 bg-[#070B19]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
+          <div>
+            <h1 className="text-base font-bold tracking-tight text-amber-300">
+              {lang === 'ta' ? 'பஞ்சபட்சி கணிப்பான்' : 'Pancha Pakshi'}
+            </h1>
+            <p className="text-[11px] text-slate-400">
+              {lang === 'ta' ? `வல்லூறு • ${location.name_ta}` : `Vallooru • ${location.name}`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLang((prev) => (prev === 'ta' ? 'en' : 'ta'))}
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+          >
+            {lang === 'ta' ? 'EN' : 'தமிழ்'}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-lg px-4 pt-4">
+        {activeTab === 'home' && (
+          <HomeDashboard
+            lang={lang}
+            bundle={bundle}
+            lunarPhase={lunarPhase}
+            lunarSource={lunarSource}
+            onToggleLunarPhase={(lp) => {
+              setLunarPhase(lp);
+              setLunarSource('manual');
+            }}
+            onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
+        {activeTab === 'calendar' && (
+          <DailyCalendarPage
+            lang={lang}
+            bundle={bundle}
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
+            lunarPhase={lunarPhase}
+            onChangeLunarPhase={(lp) => {
+              setLunarPhase(lp);
+              setLunarSource('manual');
+            }}
+          />
+        )}
+        {activeTab === 'panchapakshi' && <PanchapakshiPage lang={lang} />}
+        {activeTab === 'hora' && <HoraPage lang={lang} />}
+        {activeTab === 'settings' && (
+          <SettingsPage
+            lang={lang}
+            onToggleLang={setLang}
+            location={location}
+            onChangeLocation={setLocation}
+          />
+        )}
+      </main>
+
+      <BottomNav activeTab={activeTab} onSelect={setActiveTab} lang={lang} />
+    </div>
+  );
+}
+
+export default App;
