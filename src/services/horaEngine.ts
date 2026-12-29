@@ -59,10 +59,10 @@ export async function calculateHoraSlots(params: {
   if (supabase) {
     const [{ data: rulesData, error: rulesError }, { data: schedData, error: schedError }] =
       await Promise.all([
-        supabase.from('pp_hora_rules').select('planet_code, is_subha'),
+        supabase.from('pp_hora_rules').select('planet_code, name_ta, name_en, is_subha'),
         supabase
           .from('pp_source_hora_schedules')
-          .select('part, slot_index, planet_code, is_subha')
+          .select('part, slot_index, planet_code, is_subha_source')
           .eq('weekday_index', weekdayIndex)
           .order('slot_index', { ascending: true }),
       ]);
@@ -79,23 +79,37 @@ export async function calculateHoraSlots(params: {
       );
     }
 
-    const subhaByPlanet = new Map<string, boolean>(
-      (rulesData ?? []).map((r) => [r.planet_code, Boolean(r.is_subha)]),
+    const rulesByPlanet = new Map<
+      string,
+      { name_ta: string; name_en: string; is_subha: boolean }
+    >(
+      (rulesData ?? []).map((r) => [
+        r.planet_code,
+        { name_ta: r.name_ta, name_en: r.name_en, is_subha: Boolean(r.is_subha) },
+      ]),
     );
 
-    dayPlanets = schedData
-      .filter((r) => r.part === 'day')
-      .map((r) => ({
-        planet: r.planet_code as PlanetCode,
-        isSubha: subhaByPlanet.get(r.planet_code) ?? Boolean(r.is_subha),
-      }));
+    const mapRow = (r: {
+      planet_code: string;
+      is_subha_source: boolean;
+    }) => {
+      const rule = rulesByPlanet.get(r.planet_code);
+      if (!rule) {
+        throw new Error(`Missing pp_hora_rules entry for planet_code: ${r.planet_code}`);
+      }
+      if (Boolean(r.is_subha_source) !== rule.is_subha) {
+        throw new Error(
+          `Subha classification mismatch for ${r.planet_code}: source=${r.is_subha_source}, rule=${rule.is_subha}`,
+        );
+      }
+      return {
+        planet: r.planet_code.toLowerCase() as PlanetCode,
+        isSubha: rule.is_subha,
+      };
+    };
 
-    nightPlanets = schedData
-      .filter((r) => r.part === 'night')
-      .map((r) => ({
-        planet: r.planet_code as PlanetCode,
-        isSubha: subhaByPlanet.get(r.planet_code) ?? Boolean(r.is_subha),
-      }));
+    dayPlanets = schedData.filter((r) => r.part === 'day').map(mapRow);
+    nightPlanets = schedData.filter((r) => r.part === 'night').map(mapRow);
   } else {
     // Explicit offline-only fallback
     const startPlanet = OFFLINE_WEEKDAY_LORD[weekdayIndex];

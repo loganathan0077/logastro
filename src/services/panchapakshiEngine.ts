@@ -147,7 +147,6 @@ export async function calculateVallooruIntervals(params: {
   let adhikaraNight = false;
 
   if (supabase) {
-    const lunarTa = lunarPhase === 'valarpirai' ? 'வளர்பிறை' : 'தேய்பிறை';
     const weekdayTa = WEEKDAY_TA[weekdayIndex];
 
     const [{ data: schedData, error: schedError }, { data: rulesData, error: rulesError }] =
@@ -156,7 +155,7 @@ export async function calculateVallooruIntervals(params: {
           .from('pp_source_schedules')
           .select('part_ta, slot_index, activity_ta, fill_hex, padupakshi_raw')
           .eq('bird_ta', 'வல்லூறு')
-          .eq('lunar_phase_ta', lunarTa)
+          .eq('lunar_phase_ta', lunarPhase)
           .eq('weekday_ta', weekdayTa)
           .order('slot_index', { ascending: true }),
         supabase
@@ -175,12 +174,18 @@ export async function calculateVallooruIntervals(params: {
     }
     if (!schedData || schedData.length !== 10) {
       throw new Error(
-        `Expected 10 rows in pp_source_schedules for ${lunarTa} ${weekdayTa}, got ${schedData?.length ?? 0}`,
+        `Expected 10 rows in pp_source_schedules for ${lunarPhase} ${weekdayTa}, got ${schedData?.length ?? 0}`,
       );
     }
 
     const dayRows = schedData.filter((r) => r.part_ta === 'பகல்');
     const nightRows = schedData.filter((r) => r.part_ta === 'இரவு');
+
+    if (dayRows.length !== 5 || nightRows.length !== 5) {
+      throw new Error(
+        `Expected 5 day and 5 night rows for ${lunarPhase} ${weekdayTa}, got ${dayRows.length} day and ${nightRows.length} night`,
+      );
+    }
 
     dayActivities = dayRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
     nightActivities = nightRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
