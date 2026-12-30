@@ -1,7 +1,7 @@
 {
-  "name": "Pancha Pakshi Calculator",
-  "short_name": "Pancha Pakshi",
-  "description": "பஞ்சபட்சி கணிப்பான் — Daily Panchapakshi & Planetary Hora Timing Calculator",
+  "name": "காலச்சக்கரம் — KAALA CHAKRAM",
+  "short_name": "காலச்சக்கரம்",
+  "description": "பஞ்சபட்சி • ஹோரை • கௌரி • பஞ்சாங்கம் — நேரத்தை அறிந்து, நன்மையைத் தேர்ந்தெடுங்கள்.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -13,10 +13,11 @@ import type { DailyCalculationBundle } from '../services/calculationOrchestrator
 import { formatTimeInZone } from '../services/solarService';
 import {
   findNextGowriSlot,
-  formatGowriCountdown,
-  getGowriBadgeStyle,
   type GowriSlot,
 } from '../services/gowriEngine';
+import { getCurrentHora } from '../services/horaEngine';
+import { getDailyKalams } from '../services/tamilCalendarService';
+import { getNallaNeramSchedule } from '../services/nallaNeramService';
 import { CombinedLiveTimeline } from '../components/CombinedLiveTimeline';
 import {
   NAKSHATRA_LIST,
@@ -32,6 +33,8 @@ interface HomeDashboardProps {
   pakshiPrefs: PersonalPakshiPrefs;
   gowriSlots: GowriSlot[];
   nextDayFirstGowri: GowriSlot | null;
+  gowriLoading: boolean;
+  gowriError: string | null;
   onToggleLunarPhase: (lp: LunarPhase) => void;
   onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora' | 'gowri') => void;
 }
@@ -45,6 +48,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   pakshiPrefs,
   gowriSlots,
   nextDayFirstGowri,
+  gowriLoading,
+  gowriError,
   onToggleLunarPhase,
   onNavigate,
 }) => {
@@ -76,14 +81,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     (s) => nowMs >= s.startAt.getTime() && nowMs < s.endAt.getTime(),
   );
   const nextPakshi = bundle?.panchapakshiSlots.find((s) => s.startAt.getTime() > nowMs);
-  const currentHora = bundle?.horaSlots.find(
-    (h) => nowMs >= h.startAt.getTime() && nowMs < h.endAt.getTime(),
-  );
+  const currentHora = getCurrentHora(nowMs, bundle?.horaSlots ?? []);
   const nextHora = bundle?.horaSlots.find((h) => h.startAt.getTime() > nowMs);
   const currentGowri = gowriSlots.find(
     (g) => nowMs >= g.startAt.getTime() && nowMs < g.endAt.getTime(),
   );
   const nextGowri = findNextGowriSlot(gowriSlots, nowMs, nextDayFirstGowri);
+  const kalams = getDailyKalams(
+    bundle?.solar.sunrise ?? null,
+    bundle?.solar.sunset ?? null,
+    bundle?.weekdayIndex ?? now.getDay(),
+    tz,
+    lang,
+  );
+  const nallaNeram = getNallaNeramSchedule(bundle?.weekdayIndex ?? now.getDay());
 
   return (
     <div className="space-y-4">
@@ -182,12 +193,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </span>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-            <p className="text-[11px] text-slate-400">
+        {/* Three Equal Columns: Panchapakshi | Hora | Gowri */}
+        <div className="mt-3 grid grid-cols-3 divide-x divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/70">
+          {/* Column 1: Panchapakshi */}
+          <div className="p-2.5">
+            <p className="text-[10px] text-slate-400">
               {lang === 'ta' ? 'பட்சி தொழில்' : 'Bird Activity'}
             </p>
-            <p className="mt-1 text-lg font-bold text-amber-300">
+            <p className="mt-1 text-sm font-bold text-amber-300">
               {currentPakshi
                 ? lang === 'ta'
                   ? ACTIVITY_LABELS[currentPakshi.activity].ta
@@ -195,11 +208,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 : '—'}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-            <p className="text-[11px] text-slate-400">
+
+          {/* Column 2: Hora */}
+          <div className="p-2.5">
+            <p className="text-[10px] text-slate-400">
               {lang === 'ta' ? 'தற்போதைய ஹோரை' : 'Current Hora'}
             </p>
-            <p className="mt-1 text-lg font-bold text-slate-100">
+            <p className="mt-1 text-sm font-bold text-slate-100">
               {currentHora
                 ? lang === 'ta'
                   ? PLANET_LABELS[currentHora.planet].ta
@@ -207,9 +222,36 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 : '—'}
             </p>
           </div>
+
+          {/* Column 3: Gowri */}
+          <div
+            onClick={() => onNavigate('gowri')}
+            className="cursor-pointer p-2.5 hover:bg-slate-800/40 transition-colors"
+          >
+            <p className="text-[10px] text-slate-400">
+              {lang === 'ta' ? 'தற்போதைய கௌரி' : 'Current Gowri'}
+            </p>
+            <p className="mt-1 text-sm font-bold text-emerald-300">
+              {currentGowri
+                ? lang === 'ta'
+                  ? currentGowri.nameTa
+                  : currentGowri.nameEn
+                : gowriLoading
+                  ? '...'
+                  : gowriError
+                    ? '!'
+                    : '—'}
+            </p>
+          </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2.5 text-xs">
+        {gowriError && (
+          <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-[11px] text-rose-300">
+            {gowriError}
+          </div>
+        )}
+
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs">
           <div className="flex items-center gap-2 text-slate-300">
             <ShieldAlert
               className={`h-4 w-4 ${currentPakshi?.isPadupakshi ? 'text-rose-400' : 'text-emerald-400'}`}
@@ -229,115 +271,98 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </span>
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-amber-200">
-            <Clock className="h-4 w-4 text-amber-400" />
-            <span>{lang === 'ta' ? 'அடுத்த மாற்றம்' : 'Next Transition'}</span>
-          </div>
-          <span className="font-semibold text-amber-300">
-            {nextPakshi
-              ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
-              : '--:--'}
-          </span>
-        </div>
-
-        <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-amber-200">
-            <Clock className="h-4 w-4 text-amber-400" />
-            <span>{lang === 'ta' ? 'அடுத்த ஹோரை' : 'Next Hora'}</span>
-          </div>
-          <span className="font-semibold text-amber-300">
-            {nextHora
-              ? `${lang === 'ta' ? PLANET_LABELS[nextHora.planet].ta : PLANET_LABELS[nextHora.planet].en} @ ${formatTimeInZone(nextHora.startAt, tz, lang)}`
-              : '--:--'}
-          </span>
-        </div>
-      </motion.section>
-
-      {/* Gowri Panchangam Card (Current & Next) */}
-      <motion.section
-        initial={{ opacity: 0, y: 11 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.08 }}
-        onClick={() => onNavigate('gowri')}
-        className="cursor-pointer rounded-2xl border border-amber-500/25 bg-[#0F172A] p-4 shadow-lg space-y-3"
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-            {lang === 'ta' ? 'கௌரி பஞ்சாங்கம்' : 'Gowri Panchangam'}
-          </span>
-          <span className="text-[11px] text-amber-300/80">
-            {lang === 'ta' ? 'விவரம் →' : 'Details →'}
-          </span>
-        </div>
-
-        {/* Current Gowri */}
-        <div
-          className={`rounded-xl border p-3 ${
-            currentGowri ? getGowriBadgeStyle(currentGowri.activityCode) : 'border-slate-800 bg-slate-900/60'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] uppercase opacity-85">
-            <span>{lang === 'ta' ? 'தற்போதைய கௌரி' : 'Current Gowri'}</span>
-            {currentGowri && <span>{currentGowri.classification}</span>}
-          </div>
-          {currentGowri ? (
-            <div className="mt-1 space-y-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-base font-bold">
-                  {lang === 'ta' ? currentGowri.nameTa : currentGowri.nameEn}{' '}
-                  <span className="text-xs font-normal opacity-80">
-                    ({lang === 'ta' ? currentGowri.nameEn : currentGowri.nameTa})
-                  </span>
-                </p>
-                <span className="text-xs">{'⭐'.repeat(Math.max(1, currentGowri.rating))}</span>
-              </div>
-              <p className="font-mono text-xs opacity-90">
-                {formatTimeInZone(currentGowri.startAt, tz, lang)} –{' '}
-                {formatTimeInZone(currentGowri.endAt, tz, lang)}
+        {/* Daily Timings Section (Inside Main Card) */}
+        <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {lang === 'ta' ? 'தினசரி நேரங்கள்' : 'Daily Timings'}
+          </p>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="rounded-xl border border-red-500/25 bg-red-950/25 px-2.5 py-2">
+              <p className="text-[10px] text-red-300">
+                {lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam'}
               </p>
+              <p className="mt-0.5 font-mono font-semibold text-red-200">{kalams.rahuKalam}</p>
             </div>
-          ) : (
-            <p className="mt-1 text-xs opacity-75">
-              {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri...'}
-            </p>
-          )}
+            <div className="rounded-xl border border-red-500/25 bg-red-950/25 px-2.5 py-2">
+              <p className="text-[10px] text-red-300">
+                {lang === 'ta' ? 'எமகண்டம்' : 'Yamagandam'}
+              </p>
+              <p className="mt-0.5 font-mono font-semibold text-red-200">{kalams.yamagandam}</p>
+            </div>
+            <div className="rounded-xl border border-amber-500/25 bg-amber-950/25 px-2.5 py-2">
+              <p className="text-[10px] text-amber-300">
+                {lang === 'ta' ? 'குளிகை' : 'Gulikai'}
+              </p>
+              <p className="mt-0.5 font-mono font-semibold text-amber-200">{kalams.gulikai}</p>
+            </div>
+            <div className="rounded-xl border border-green-500/25 bg-green-950/25 px-2.5 py-2">
+              <p className="text-[10px] text-green-300">
+                {lang === 'ta' ? 'நல்ல நேரம்' : 'Nalla Neram'}
+              </p>
+              {nallaNeram.verification_status === 'verified' ? (
+                <>
+                  <p className="mt-0.5 font-mono text-[10px] font-semibold text-green-200">
+                    {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morning_start} –{' '}
+                    {nallaNeram.morning_end}
+                  </p>
+                  <p className="font-mono text-[10px] font-semibold text-green-200">
+                    {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.evening_start} –{' '}
+                    {nallaNeram.evening_end}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-0.5 font-mono text-[10px] font-semibold text-green-200/75">
+                  {lang === 'ta' ? 'தகவல் கிடைக்கவில்லை' : 'Not available'}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Next Gowri */}
-        <div
-          className={`rounded-xl border p-3 ${
-            nextGowri ? getGowriBadgeStyle(nextGowri.activityCode) : 'border-slate-800 bg-slate-900/60'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] uppercase opacity-85">
-            <span>{lang === 'ta' ? 'அடுத்த கௌரி' : 'Next Gowri'}</span>
-            {nextGowri && <span>{nextGowri.classification}</span>}
-          </div>
-          {nextGowri ? (
-            <div className="mt-1 space-y-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-base font-bold">
-                  {lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn}{' '}
-                  <span className="text-xs font-normal opacity-80">
-                    ({lang === 'ta' ? nextGowri.nameEn : nextGowri.nameTa})
-                  </span>
-                </p>
-                <span className="text-xs">{'⭐'.repeat(Math.max(1, nextGowri.rating))}</span>
-              </div>
-              <p className="font-mono text-xs opacity-90">
-                {formatTimeInZone(nextGowri.startAt, tz, lang)} –{' '}
-                {formatTimeInZone(nextGowri.endAt, tz, lang)}
-              </p>
-              <p className="text-xs font-medium opacity-90">
-                {formatGowriCountdown(nextGowri.startAt.getTime(), nowMs, lang)}
-              </p>
+        {/* Next Changes Section */}
+        <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {lang === 'ta' ? 'அடுத்த மாற்றங்கள்' : 'Next Changes'}
+          </p>
+
+          <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-200">
+              <Clock className="h-3.5 w-3.5 text-amber-400" />
+              <span>{lang === 'ta' ? 'அடுத்த மாற்றம்' : 'Next Pakshi'}</span>
             </div>
-          ) : (
-            <p className="mt-1 text-xs opacity-75">
-              {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri...'}
-            </p>
-          )}
+            <span className="font-semibold text-amber-300">
+              {nextPakshi
+                ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
+                : '--:--'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-200">
+              <Clock className="h-3.5 w-3.5 text-amber-400" />
+              <span>{lang === 'ta' ? 'அடுத்த ஹோரை' : 'Next Hora'}</span>
+            </div>
+            <span className="font-semibold text-amber-300">
+              {nextHora
+                ? `${lang === 'ta' ? PLANET_LABELS[nextHora.planet].ta : PLANET_LABELS[nextHora.planet].en} @ ${formatTimeInZone(nextHora.startAt, tz, lang)}`
+                : '--:--'}
+            </span>
+          </div>
+
+          <div
+            onClick={() => onNavigate('gowri')}
+            className="cursor-pointer flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs hover:bg-amber-500/10"
+          >
+            <div className="flex items-center gap-2 text-amber-200">
+              <Clock className="h-3.5 w-3.5 text-amber-400" />
+              <span>{lang === 'ta' ? 'அடுத்த கௌரி' : 'Next Gowri'}</span>
+            </div>
+            <span className="font-semibold text-amber-300">
+              {nextGowri
+                ? `${lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn} @ ${formatTimeInZone(nextGowri.startAt, tz, lang)}`
+                : '--:--'}
+            </span>
+          </div>
         </div>
       </motion.section>
       {/* Combined Live Timeline (Pakshi, Hora, Gowri) */}

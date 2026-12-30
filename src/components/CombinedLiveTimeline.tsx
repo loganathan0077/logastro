@@ -7,6 +7,7 @@ import type {
   PlanetCode,
 } from '../types/panchapakshi';
 import type { GowriSlot } from '../services/gowriEngine';
+import { getCurrentHora } from '../services/horaEngine';
 import { formatTimeInZone } from '../services/solarService';
 
 interface CombinedLiveTimelineProps {
@@ -102,6 +103,7 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   const isDaytime = nowMs >= startMs && nowMs < sunsetMs;
   const nowPercent = computeTimelinePercent(nowMs, startMs, totalMs);
   const showNowMarker = nowMs >= startMs && nowMs <= endMs;
+  const activeHora = getCurrentHora(nowMs, horaSlots);
   const nowLabel = new Date(nowMs).toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -130,8 +132,8 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
       {/* Scrollable Timeline Container */}
       <div className="overflow-x-auto pb-2">
         <div className="relative min-w-[700px] pt-6 pb-2">
-          {/* Shared Time Scale */}
-          <div className="mb-1 flex justify-between text-[10px] font-mono text-slate-400">
+          {/* Shared Time Scale (aligned with flex-1 bars after w-12 + gap-2 = ml-14) */}
+          <div className="mb-1 ml-14 flex justify-between text-[10px] font-mono text-slate-400">
             <span>{formatTimeInZone(sunrise, timezone, lang, false)}</span>
             <span>{formatTimeInZone(sunset, timezone, lang, false)}</span>
             <span>{formatTimeInZone(nextSunrise, timezone, lang, false)}</span>
@@ -139,18 +141,20 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
 
           {/* Rows Wrapper with Single Vertical Current-Time Line */}
           <div className="relative space-y-2">
-            {/* Single Vertical White Current-Time Line */}
+            {/* Single Vertical White Current-Time Line aligned to flex-1 bars (left-14 right-0) */}
             {showNowMarker && (
-              <div
-                className="pointer-events-none absolute top-0 bottom-0 z-20"
-                style={{ left: `${nowPercent}%` }}
-              >
-                <div className=" -translate-x-1/2 -translate-y-6 rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-950 shadow whitespace-nowrap">
-                  {nowLabel}
+              <div className="pointer-events-none absolute top-0 bottom-0 left-14 right-0 z-20">
+                <div
+                  className="absolute top-0 bottom-0"
+                  style={{ left: `${nowPercent}%` }}
+                >
+                  <div className="-translate-x-1/2 -translate-y-6 rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-950 shadow whitespace-nowrap">
+                    {nowLabel}
+                  </div>
+                  <div className="absolute -top-1 -translate-x-1/2 h-2 w-2 rounded-full bg-white" />
+                  <div className="h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
+                  <div className="absolute -bottom-1 -translate-x-1/2 h-2 w-2 rounded-full bg-white" />
                 </div>
-                <div className="absolute -top-1 -translate-x-1/2 h-2 w-2 rounded-full bg-white" />
-                <div className="h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-                <div className="absolute -bottom-1 -translate-x-1/2 h-2 w-2 rounded-full bg-white" />
               </div>
             )}
 
@@ -188,11 +192,13 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                   const left = computeTimelinePercent(slot.startAt.getTime(), startMs, totalMs);
                   const right = computeTimelinePercent(slot.endAt.getTime(), startMs, totalMs);
                   const width = Math.max(0, right - left);
+                  const isActive =
+                    activeHora?.part === slot.part && activeHora?.slotIndex === slot.slotIndex;
                   return (
                     <div
                       key={`h-${slot.part}-${slot.slotIndex}`}
                       style={{ left: `${left}%`, width: `${width}%` }}
-                      className={`absolute top-0 bottom-0 flex items-center justify-center border-r border-slate-950/60 text-[9px] font-semibold truncate px-0.5 ${HORA_COLORS[slot.planet]}`}
+                      className={`absolute top-0 bottom-0 flex items-center justify-center border-r border-slate-950/60 text-[9px] font-semibold truncate px-0.5 ${HORA_COLORS[slot.planet]} ${isActive ? 'ring-1 ring-inset ring-white/90' : ''}`}
                       title={`${HORA_SHORT_TA[slot.planet]} (${formatTimeInZone(slot.startAt, timezone, lang, false)} - ${formatTimeInZone(slot.endAt, timezone, lang, false)})`}
                     >
                       {HORA_SHORT_TA[slot.planet]}
@@ -226,51 +232,6 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Three Separate Activity Legends */}
-      <div className="space-y-1.5 border-t border-slate-800/80 pt-2.5 text-[10px] text-slate-300">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-amber-300 mr-1">
-            {lang === 'ta' ? 'பட்சி:' : 'Pakshi:'}
-          </span>
-          {(Object.keys(PAKSHI_COLORS) as ActivityCode[]).map((code) => (
-            <span key={code} className={`rounded px-1.5 py-0.5 ${PAKSHI_COLORS[code]}`}>
-              {PAKSHI_SHORT_TA[code]}
-            </span>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-slate-300 mr-1">
-            {lang === 'ta' ? 'ஹோரை:' : 'Hora:'}
-          </span>
-          {(Object.keys(HORA_COLORS) as PlanetCode[]).map((p) => (
-            <span key={p} className={`rounded px-1.5 py-0.5 ${HORA_COLORS[p]}`}>
-              {HORA_SHORT_TA[p]}
-            </span>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-emerald-300 mr-1">
-            {lang === 'ta' ? 'கௌரி:' : 'Gowri:'}
-          </span>
-          {[
-            ['AMIRTHAM', 'அமிர்தம்'],
-            ['LABAM', 'லாபம்'],
-            ['DHANAM', 'தனம்'],
-            ['UTHI', 'உத்தி'],
-            ['SUGAM', 'சுகம்'],
-            ['ROGAM', 'ரோகம்'],
-            ['SORAM', 'சோரம்'],
-            ['VISHAM', 'விஷம்'],
-          ].map(([code, label]) => (
-            <span key={code} className={`rounded px-1.5 py-0.5 ${GOWRI_COLORS[code]}`}>
-              {label}
-            </span>
-          ))}
         </div>
       </div>
     </section>

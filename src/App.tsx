@@ -143,7 +143,7 @@ export function App() {
         <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
           <div>
             <h1 className="text-base font-bold tracking-tight text-amber-300">
-              {lang === 'ta' ? 'பஞ்சபட்சி கணிப்பான்' : 'Pancha Pakshi'}
+              {lang === 'ta' ? 'காலச்சக்கரம்' : 'KAALA CHAKRAM'}
             </h1>
             <p className="text-[11px] text-slate-400">
               {lang === 'ta'
@@ -173,6 +173,8 @@ export function App() {
             pakshiPrefs={pakshiPrefs}
             gowriSlots={gowriSlots}
             nextDayFirstGowri={nextDayFirstGowri}
+            gowriLoading={gowriLoading}
+            gowriError={gowriError}
             onToggleLunarPhase={(lp) => {
               setLunarPhase(lp);
               setLunarSource('manual');
@@ -184,6 +186,7 @@ export function App() {
           <DailyCalendarPage
             lang={lang}
             bundle={bundle}
+            gowriSlots={gowriSlots}
             selectedDate={selectedDate}
             onChangeDate={setSelectedDate}
             lunarPhase={lunarPhase}

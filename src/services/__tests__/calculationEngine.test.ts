@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { calculateSolarTimes } from '../solarService';
 import { calculateVallooruIntervals } from '../panchapakshiEngine';
-import { calculateHoraSlots } from '../horaEngine';
+import { calculateHoraSlots, getCurrentHora } from '../horaEngine';
+import { computeTimelinePercent } from '../../components/CombinedLiveTimeline';
 import {
   DEFAULT_COIMBATORE_LOCATION,
   requestBrowserGps,
@@ -171,5 +172,32 @@ describe('Stage 4 — Astronomical, Panchapakshi & Hora Engine', () => {
     const nextAfterNight1 = horas.find((h) => h.startAt.getTime() > midNight1);
     expect(nextAfterNight1?.slotIndex).toBe(2);
     expect(nextAfterNight1?.part).toBe('night');
+  });
+
+  it('aligns getCurrentHora with CombinedLiveTimeline marker across all 24 slots', async () => {
+    const solar = calculateSolarTimes('2026-12-30', 11.0168, 76.9558);
+    const horas = await calculateHoraSlots({
+      sunrise: solar.sunrise!,
+      sunset: solar.sunset!,
+      nextSunrise: solar.nextSunrise!,
+      weekdayIndex: 3,
+    });
+
+    const startMs = solar.sunrise!.getTime();
+    const totalMs = solar.nextSunrise!.getTime() - startMs;
+
+    for (const slot of horas) {
+      const midMs = (slot.startAt.getTime() + slot.endAt.getTime()) / 2;
+      const active = getCurrentHora(midMs, horas);
+      expect(active?.part).toBe(slot.part);
+      expect(active?.slotIndex).toBe(slot.slotIndex);
+      expect(active?.planet).toBe(slot.planet);
+
+      const markerPct = computeTimelinePercent(midMs, startMs, totalMs);
+      const leftPct = computeTimelinePercent(slot.startAt.getTime(), startMs, totalMs);
+      const rightPct = computeTimelinePercent(slot.endAt.getTime(), startMs, totalMs);
+      expect(markerPct).toBeGreaterThanOrEqual(leftPct);
+      expect(markerPct).toBeLessThanOrEqual(rightPct);
+    }
   });
 });

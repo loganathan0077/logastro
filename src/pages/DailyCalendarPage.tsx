@@ -1,13 +1,26 @@
 import React, { useState } from 'react';
 import { Calendar as CalendarIcon, Sun, Moon } from 'lucide-react';
 import type { DayPart, Language, LunarPhase } from '../types/panchapakshi';
-import { ACTIVITY_LABELS, LUNAR_PHASE_LABELS, PLANET_LABELS } from '../i18n/labels';
+import {
+  ACTIVITY_LABELS,
+  LUNAR_PHASE_LABELS,
+  PLANET_LABELS,
+  WEEKDAY_LABELS,
+} from '../i18n/labels';
 import type { DailyCalculationBundle } from '../services/calculationOrchestrator';
+import { getGowriBadgeStyle, type GowriSlot } from '../services/gowriEngine';
 import { formatTimeInZone } from '../services/solarService';
+import { MonthlyCalendar } from '../components/MonthlyCalendar';
+import { getDailyKalams, getTamilDate } from '../services/tamilCalendarService';
+import {
+  EVENT_CATEGORY_META,
+  getBuiltInEventsForDate,
+} from '../services/calendarEventsService';
 
 interface DailyCalendarPageProps {
   lang: Language;
   bundle: DailyCalculationBundle | null;
+  gowriSlots: GowriSlot[];
   selectedDate: string;
   onChangeDate: (d: string) => void;
   lunarPhase: LunarPhase;
@@ -17,6 +30,7 @@ interface DailyCalendarPageProps {
 export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
   lang,
   bundle,
+  gowriSlots,
   selectedDate,
   onChangeDate,
   lunarPhase,
@@ -24,9 +38,26 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
 }) => {
   const [part, setPart] = useState<DayPart>('day');
   const tz = bundle?.location.timezone ?? 'Asia/Kolkata';
+  const nowMs = Date.now();
 
   const pakshiRows = (bundle?.panchapakshiSlots ?? []).filter((s) => s.part === part);
   const horaRows = (bundle?.horaSlots ?? []).filter((h) => h.part === part);
+  const gowriRows = gowriSlots.filter((g) => g.part === part);
+
+  const lat = bundle?.location.latitude ?? 11.0168;
+  const lng = bundle?.location.longitude ?? 76.9558;
+  const tamilDate = getTamilDate(selectedDate, lat, lng);
+  const [y, m, d] = selectedDate.split('-').map(Number);
+  const weekdayIdx = new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
+  const weekday = WEEKDAY_LABELS[weekdayIdx];
+  const kalams = getDailyKalams(
+    bundle?.solar.sunrise ?? null,
+    bundle?.solar.sunset ?? null,
+    weekdayIdx,
+    tz,
+    lang,
+  );
+  const dayEvents = getBuiltInEventsForDate(selectedDate, lat, lng);
 
   return (
     <div className="space-y-4">
@@ -44,6 +75,60 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
           />
         </div>
       </header>
+
+      {/* Monthly Gregorian + Tamil Calendar */}
+      <MonthlyCalendar
+        selectedDate={selectedDate}
+        onSelectDate={onChangeDate}
+        latitude={lat}
+        longitude={lng}
+        timezone={tz}
+      />
+
+      {/* Selected Date Panchangam Summary */}
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-4 space-y-2 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-amber-300">
+            {tamilDate.tamilYear} • {tamilDate.tamilMonth} {tamilDate.tamilDay}
+          </span>
+          <span className="text-slate-400">
+            {selectedDate} • {lang === 'ta' ? weekday.ta : weekday.en}
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+          <div className="rounded-lg bg-slate-900/70 p-2">
+            <p className="text-slate-400">{lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam'}</p>
+            <p className="font-mono text-rose-300">{kalams.rahuKalam}</p>
+          </div>
+          <div className="rounded-lg bg-slate-900/70 p-2">
+            <p className="text-slate-400">{lang === 'ta' ? 'எமகண்டம்' : 'Yamagandam'}</p>
+            <p className="font-mono text-orange-300">{kalams.yamagandam}</p>
+          </div>
+          <div className="rounded-lg bg-slate-900/70 p-2">
+            <p className="text-slate-400">{lang === 'ta' ? 'குளிகை' : 'Gulikai'}</p>
+            <p className="font-mono text-emerald-300">{kalams.gulikai}</p>
+          </div>
+        </div>
+        {dayEvents.length > 0 && (
+          <div className="space-y-1.5 border-t border-slate-800 pt-2">
+            {dayEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] ${EVENT_CATEGORY_META[ev.category].badgeClass}`}
+              >
+                <span className="font-semibold">
+                  {lang === 'ta' ? ev.titleTa : ev.titleEn}
+                </span>
+                <span className="text-[10px] opacity-80">
+                  {lang === 'ta'
+                    ? EVENT_CATEGORY_META[ev.category].ta
+                    : EVENT_CATEGORY_META[ev.category].en}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Lunar Phase & Day/Night Toggle */}
       <div className="grid grid-cols-2 gap-2">
@@ -158,6 +243,42 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
               </span>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Gowri Panchangam (8 Slots) */}
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-4">
+        <h3 className="text-sm font-semibold text-amber-300">
+          {part === 'day'
+            ? lang === 'ta'
+              ? 'பகல் கௌரி (8)'
+              : 'Daytime Gowri (8)'
+            : lang === 'ta'
+              ? 'இரவு கௌரி (8)'
+              : 'Nighttime Gowri (8)'}
+        </h3>
+        <div className="mt-3 grid grid-cols-1 gap-1.5">
+          {gowriRows.map((g) => {
+            const isActive = nowMs >= g.startAt.getTime() && nowMs < g.endAt.getTime();
+            return (
+              <div
+                key={`gowri-${g.part}-${g.slotIndex}`}
+                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${getGowriBadgeStyle(
+                  g.activityCode,
+                )} ${isActive ? 'ring-2 ring-amber-400' : ''}`}
+              >
+                <span className="font-mono text-[11px] opacity-90">
+                  {formatTimeInZone(g.startAt, tz, lang)} – {formatTimeInZone(g.endAt, tz, lang)}
+                </span>
+                <span className="font-semibold">
+                  {lang === 'ta' ? g.nameTa : g.nameEn}{' '}
+                  <span className="text-[10px] font-normal opacity-75">
+                    ({lang === 'ta' ? g.nameEn : g.nameTa})
+                  </span>
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

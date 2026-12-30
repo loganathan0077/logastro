@@ -36,6 +36,20 @@ export function isSubhaPlanet(planet: PlanetCode): boolean {
 }
 
 /**
+ * Shared single source of truth for finding the active Hora slot at `currentTimeMs`.
+ */
+export function getCurrentHora(
+  currentTimeMs: number,
+  horaSlots: HoraSlot[],
+): HoraSlot | null {
+  return (
+    horaSlots.find(
+      (h) => currentTimeMs >= h.startAt.getTime() && currentTimeMs < h.endAt.getTime(),
+    ) ?? null
+  );
+}
+
+/**
  * Calculates 24 Planetary Hora slots (12 daytime + 12 nighttime).
  * Primary authority: `pp_source_hora_schedules` + `pp_hora_rules` in Supabase.
  * Does NOT silently substitute fallback data if a database query fails.
