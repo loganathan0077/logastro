@@ -68,6 +68,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const currentHora = bundle?.horaSlots.find(
     (h) => nowMs >= h.startAt.getTime() && nowMs < h.endAt.getTime(),
   );
+  const nextHora = bundle?.horaSlots.find((h) => h.startAt.getTime() > nowMs);
 
   return (
     <div className="space-y-4">
@@ -221,6 +222,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <span className="font-semibold text-amber-300">
             {nextPakshi
               ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
+              : '--:--'}
+          </span>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-amber-200">
+            <Clock className="h-4 w-4 text-amber-400" />
+            <span>{lang === 'ta' ? 'அடுத்த ஹோரை' : 'Next Hora'}</span>
+          </div>
+          <span className="font-semibold text-amber-300">
+            {nextHora
+              ? `${lang === 'ta' ? PLANET_LABELS[nextHora.planet].ta : PLANET_LABELS[nextHora.planet].en} @ ${formatTimeInZone(nextHora.startAt, tz, lang)}`
               : '--:--'}
           </span>
         </div>

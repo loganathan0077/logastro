@@ -143,4 +143,33 @@ describe('Stage 4 — Astronomical, Panchapakshi & Hora Engine', () => {
     expect(d29.sunset!.getTime()).not.toBe(d30.sunset!.getTime());
     expect(d30.sunset!.getTime()).not.toBe(d31.sunset!.getTime());
   });
+
+  it('identifies next Hora across daytime, sunset, and nighttime transitions', async () => {
+    const solar = calculateSolarTimes('2026-12-30', 11.0168, 76.9558);
+    const horas = await calculateHoraSlots({
+      sunrise: solar.sunrise!,
+      sunset: solar.sunset!,
+      nextSunrise: solar.nextSunrise!,
+      weekdayIndex: 3, // Wednesday
+    });
+
+    // Daytime slot 1 -> slot 2
+    const midSlot1 = horas[0].startAt.getTime() + 1000;
+    const nextAfterSlot1 = horas.find((h) => h.startAt.getTime() > midSlot1);
+    expect(nextAfterSlot1?.slotIndex).toBe(2);
+    expect(nextAfterSlot1?.part).toBe('day');
+
+    // Sunset transition: daytime slot 12 -> nighttime slot 1
+    const midSlot12 = horas[11].startAt.getTime() + 1000;
+    const nextAfterSunset = horas.find((h) => h.startAt.getTime() > midSlot12);
+    expect(nextAfterSunset?.slotIndex).toBe(1);
+    expect(nextAfterSunset?.part).toBe('night');
+    expect(nextAfterSunset?.startAt.getTime()).toBe(solar.sunset!.getTime());
+
+    // Nighttime slot 1 -> slot 2
+    const midNight1 = horas[12].startAt.getTime() + 1000;
+    const nextAfterNight1 = horas.find((h) => h.startAt.getTime() > midNight1);
+    expect(nextAfterNight1?.slotIndex).toBe(2);
+    expect(nextAfterNight1?.part).toBe('night');
+  });
 });
