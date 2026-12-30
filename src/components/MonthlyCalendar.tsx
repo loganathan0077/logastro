@@ -4,9 +4,10 @@ import { getTamilDate } from '../services/tamilCalendarService';
 import { getLocalDateString } from '../services/solarService';
 import {
   EVENT_CATEGORY_META,
+  buildCellBackground,
   fetchMonthCustomEvents,
   getBuiltInEventsForDate,
-  getEventColourHex,
+  getCellCategoryColours,
   type CalendarEventCategory,
   type CalendarEventItem,
 } from '../services/calendarEventsService';
@@ -76,39 +77,22 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
       ].filter((e) => activeCategory === 'all' || e.category === activeCategory);
 
       const dayOfWeek = new Date(Date.UTC(viewYear, viewMonth, d)).getUTCDay();
-      const hasHoliday = dayEvents.some((e) => e.isHoliday);
-      const hasFestival = dayEvents.some(
-        (e) => !e.isHoliday && e.category !== 'remembrance' && e.category !== 'lunar',
-      );
-      const hasRemembrance = dayEvents.some((e) => e.category === 'remembrance');
-      const hasLunar = dayEvents.some((e) => e.category === 'lunar');
-      const hasMuhurtham = dayEvents.some((e) => e.category === 'muhurtham');
+      const colours = getCellCategoryColours(dayOfWeek, dayEvents);
+      const cellBg = buildCellBackground(colours);
+      const isPureYellow = colours.length === 1 && colours[0] === '#EAB308';
 
-      let cellBg: string | undefined;
-      let cellTextClass = 'text-slate-200';
-      let tamilTextClass = 'text-amber-300/90';
-
-      if (dayOfWeek === 0 || hasHoliday) {
-        cellBg = '#DC2626';
-        cellTextClass = 'text-white';
-        tamilTextClass = 'text-white/90';
-      } else if (hasFestival) {
-        cellBg = '#EAB308';
-        cellTextClass = 'text-[#070B19]';
-        tamilTextClass = 'text-[#070B19]/85';
-      } else if (hasRemembrance) {
-        cellBg = '#2563EB';
-        cellTextClass = 'text-white';
-        tamilTextClass = 'text-white/90';
-      } else if (hasLunar) {
-        cellBg = '#A855F7';
-        cellTextClass = 'text-white';
-        tamilTextClass = 'text-white/90';
-      } else if (hasMuhurtham) {
-        cellBg = '#16A34A';
-        cellTextClass = 'text-white';
-        tamilTextClass = 'text-white/90';
-      }
+      const cellTextClass =
+        colours.length === 0
+          ? 'text-slate-200'
+          : isPureYellow
+            ? 'text-[#070B19]'
+            : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]';
+      const tamilTextClass =
+        colours.length === 0
+          ? 'text-amber-300/90'
+          : isPureYellow
+            ? 'text-[#070B19]/85'
+            : 'text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]';
 
       result.push({
         dateStr,
@@ -216,7 +200,7 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
               key={cell.dateStr}
               type="button"
               onClick={() => onSelectDate(cell.dateStr)}
-              style={cell.cellBg ? { backgroundColor: cell.cellBg } : undefined}
+              style={cell.cellBg ? { background: cell.cellBg } : undefined}
               className={`flex h-12 flex-col items-center justify-center rounded-xl border text-center transition-colors ${
                 cell.cellBg ? 'border-transparent' : 'border-slate-800/80 bg-slate-900/50 hover:border-slate-700'
               } ${cell.cellTextClass} ${

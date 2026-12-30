@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { calculateSolarTimes } from '../solarService';
 import { getDailyKalams } from '../tamilCalendarService';
-import { getBuiltInEventsForDate } from '../calendarEventsService';
+import {
+  getBuiltInEventsForDate,
+  getCellCategoryColours,
+  normalizeEventCategory,
+} from '../calendarEventsService';
 
 describe('Calendar Events & Traditional Kalams', () => {
   it('computes Rahu Kalam, Yamagandam, and Gulikai for all 7 weekdays from actual sunrise/sunset', () => {
@@ -25,5 +29,30 @@ describe('Calendar Events & Traditional Kalams', () => {
 
     const dec25 = getBuiltInEventsForDate('2026-12-25');
     expect(dec25.some((e) => e.titleEn === 'Christmas')).toBe(true);
+  });
+
+  it('supports multiple category colours in the same date cell', () => {
+    expect(normalizeEventCategory('முகூர்த்த நாட்கள்')).toBe('muhurtham');
+    expect(getCellCategoryColours(3, [{ category: 'muhurtham' }])).toEqual(['#16A34A']);
+    expect(getCellCategoryColours(0, [])).toEqual(['#DC2626']);
+    expect(getCellCategoryColours(0, [{ category: 'hindu' }])).toEqual(['#DC2626', '#EAB308']);
+    expect(
+      getCellCategoryColours(2, [{ category: 'remembrance' }, { category: 'muhurtham' }]),
+    ).toEqual(['#2563EB', '#16A34A']);
+    expect(
+      getCellCategoryColours(4, [
+        { category: 'tamil_national', isHoliday: true },
+        { category: 'hindu' },
+        { category: 'lunar' },
+      ]),
+    ).toEqual(['#DC2626', '#EAB308', '#A855F7']);
+    expect(
+      getCellCategoryColours(5, [
+        { category: 'hindu' },
+        { category: 'remembrance' },
+        { category: 'muhurtham' },
+      ]),
+    ).toEqual(['#EAB308', '#2563EB', '#16A34A']);
+    expect(getCellCategoryColours(2, [])).toEqual([]);
   });
 });

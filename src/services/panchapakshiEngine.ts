@@ -117,6 +117,20 @@ const ACTIVITY_TA_TO_CODE: Record<string, ActivityCode> = {
 
 const WEEKDAY_TA = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
 
+export function normalizeFillHex(hex?: string | null): string {
+  return (hex ?? '').trim().toUpperCase().replace(/^#/, '');
+}
+
+export function isYellowFillHex(hex?: string | null): boolean {
+  const norm = normalizeFillHex(hex);
+  return norm === 'FFF200' || norm === 'FFFFF200';
+}
+
+export function isRedFillHex(hex?: string | null): boolean {
+  const norm = normalizeFillHex(hex);
+  return norm === 'FF2020' || norm === 'FFFF2020';
+}
+
 function resolveFinalStatus(
   activity: ActivityCode,
   isPadupakshi: boolean,
@@ -211,10 +225,18 @@ export async function calculateVallooruIntervals(params: {
     const dayRule = rulesData?.find((r) => r.part === 'day');
     const nightRule = rulesData?.find((r) => r.part === 'night');
 
-    paduDay = dayRule?.is_padupakshi ?? dayRows.some((r) => r.padupakshi_raw === 'ஆம்' || r.fill_hex === '#FFFF2020');
-    paduNight = nightRule?.is_padupakshi ?? nightRows.some((r) => r.padupakshi_raw === 'ஆம்' || r.fill_hex === '#FFFF2020');
-    adhikaraDay = dayRule?.is_adhikara_pakshi ?? dayRows.some((r) => r.fill_hex === '#FFFFF200');
-    adhikaraNight = nightRule?.is_adhikara_pakshi ?? nightRows.some((r) => r.fill_hex === '#FFFFF200');
+    paduDay =
+      Boolean(dayRule?.is_padupakshi) ||
+      dayRows.some((r) => r.padupakshi_raw === 'ஆம்' || isRedFillHex(r.fill_hex));
+    paduNight =
+      Boolean(nightRule?.is_padupakshi) ||
+      nightRows.some((r) => r.padupakshi_raw === 'ஆம்' || isRedFillHex(r.fill_hex));
+    adhikaraDay =
+      dayRows.some((r) => isYellowFillHex(r.fill_hex)) ||
+      Boolean(dayRule?.is_adhikara_pakshi);
+    adhikaraNight =
+      nightRows.some((r) => isYellowFillHex(r.fill_hex)) ||
+      Boolean(nightRule?.is_adhikara_pakshi);
   } else {
     dayActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].day;
     nightActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].night;

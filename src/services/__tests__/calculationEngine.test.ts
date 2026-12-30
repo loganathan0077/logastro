@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { calculateSolarTimes } from '../solarService';
-import { calculateVallooruIntervals } from '../panchapakshiEngine';
+import {
+  calculateVallooruIntervals,
+  isRedFillHex,
+  isYellowFillHex,
+} from '../panchapakshiEngine';
 import { calculateHoraSlots, getCurrentHora } from '../horaEngine';
 import { computeTimelinePercent } from '../../components/CombinedLiveTimeline';
 import {
@@ -199,5 +203,33 @@ describe('Stage 4 — Astronomical, Panchapakshi & Hora Engine', () => {
       expect(markerPct).toBeGreaterThanOrEqual(leftPct);
       expect(markerPct).toBeLessThanOrEqual(rightPct);
     }
+  });
+
+  it('returns neither Padupakshi nor Adhikara (இல்லை) for 2026-12-30 Wednesday Theipirai Vallooru', async () => {
+    const bundle = await runDailyCalculation({
+      location: DEFAULT_COIMBATORE_LOCATION,
+      calcDate: '2026-12-30',
+      lunarPhase: 'theipirai',
+      birdCode: 'vallooru',
+    });
+
+    const daySlots = bundle.panchapakshiSlots.filter((s) => s.part === 'day');
+    const nightSlots = bundle.panchapakshiSlots.filter((s) => s.part === 'night');
+    expect(daySlots.some((s) => s.isPadupakshi)).toBe(false);
+    expect(daySlots.some((s) => s.isAdhikaraPakshi)).toBe(false);
+    expect(nightSlots.some((s) => s.isPadupakshi)).toBe(false);
+    expect(nightSlots.some((s) => s.isAdhikaraPakshi)).toBe(false);
+  });
+
+  it('normalizes fill_hex for Yellow (FFF200 / #FFF200), Red (FF2020 / #FF2020), and NULL/unmarked', () => {
+    expect(isYellowFillHex('FFF200')).toBe(true);
+    expect(isYellowFillHex(' #fff200 ')).toBe(true);
+    expect(isYellowFillHex(null)).toBe(false);
+    expect(isYellowFillHex('')).toBe(false);
+
+    expect(isRedFillHex('FF2020')).toBe(true);
+    expect(isRedFillHex(' #ff2020 ')).toBe(true);
+    expect(isRedFillHex(null)).toBe(false);
+    expect(isRedFillHex('')).toBe(false);
   });
 });

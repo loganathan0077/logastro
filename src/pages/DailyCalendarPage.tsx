@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, Sun, Moon } from 'lucide-react';
 import type { DayPart, Language, LunarPhase } from '../types/panchapakshi';
 import {
   ACTIVITY_LABELS,
+  BIRD_LABELS,
   LUNAR_PHASE_LABELS,
   PLANET_LABELS,
   WEEKDAY_LABELS,
@@ -12,6 +13,7 @@ import { getGowriBadgeStyle, type GowriSlot } from '../services/gowriEngine';
 import { formatTimeInZone } from '../services/solarService';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
 import { getDailyKalams, getTamilDate } from '../services/tamilCalendarService';
+import { getNallaNeramSchedule } from '../services/nallaNeramService';
 import {
   EVENT_CATEGORY_META,
   getBuiltInEventsForDate,
@@ -57,6 +59,20 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
     tz,
     lang,
   );
+  const nallaNeram = getNallaNeramSchedule(weekdayIdx);
+  const dayPadupakshi = (bundle?.panchapakshiSlots ?? []).some(
+    (s) => s.part === 'day' && s.isPadupakshi,
+  );
+  const nightPadupakshi = (bundle?.panchapakshiSlots ?? []).some(
+    (s) => s.part === 'night' && s.isPadupakshi,
+  );
+  const birdCode = bundle?.birdCode ?? 'vallooru';
+  const dayAdhikara = (bundle?.panchapakshiSlots ?? []).some(
+    (s) => s.part === 'day' && s.isAdhikaraPakshi,
+  );
+  const nightAdhikara = (bundle?.panchapakshiSlots ?? []).some(
+    (s) => s.part === 'night' && s.isAdhikaraPakshi,
+  );
   const dayEvents = getBuiltInEventsForDate(selectedDate, lat, lng);
 
   return (
@@ -95,6 +111,20 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
             {selectedDate} • {lang === 'ta' ? weekday.ta : weekday.en}
           </span>
         </div>
+        <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div className="rounded-lg bg-slate-900/70 p-2">
+            <p className="text-slate-400">{lang === 'ta' ? 'சூரிய உதயம்' : 'Sunrise'}</p>
+            <p className="font-mono font-semibold text-amber-300">
+              {formatTimeInZone(bundle?.solar.sunrise ?? null, tz, lang)}
+            </p>
+          </div>
+          <div className="rounded-lg bg-slate-900/70 p-2">
+            <p className="text-slate-400">{lang === 'ta' ? 'சூரிய அஸ்தமனம்' : 'Sunset'}</p>
+            <p className="font-mono font-semibold text-orange-300">
+              {formatTimeInZone(bundle?.solar.sunset ?? null, tz, lang)}
+            </p>
+          </div>
+        </div>
         <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
           <div className="rounded-lg bg-slate-900/70 p-2">
             <p className="text-slate-400">{lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam'}</p>
@@ -107,6 +137,76 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
           <div className="rounded-lg bg-slate-900/70 p-2">
             <p className="text-slate-400">{lang === 'ta' ? 'குளிகை' : 'Gulikai'}</p>
             <p className="font-mono text-emerald-300">{kalams.gulikai}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div className="rounded-lg border border-green-500/25 bg-green-950/20 p-2">
+            <p className="text-green-300">{lang === 'ta' ? 'நல்ல நேரம்' : 'Nalla Neram'}</p>
+            {nallaNeram.verification_status === 'verified' ? (
+              <>
+                <p className="font-mono text-[10px] text-green-200">
+                  {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morning_start} –{' '}
+                  {nallaNeram.morning_end}
+                </p>
+                <p className="font-mono text-[10px] text-green-200">
+                  {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.evening_start} –{' '}
+                  {nallaNeram.evening_end}
+                </p>
+              </>
+            ) : (
+              <p className="font-mono text-[10px] text-green-200/75">
+                {lang === 'ta' ? 'தகவல் கிடைக்கவில்லை' : 'Not available'}
+              </p>
+            )}
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2">
+            <p className="text-slate-400">
+              {lang === 'ta' ? 'பட்சி நிலை' : 'Pakshi Status'} ({BIRD_LABELS[birdCode].ta})
+            </p>
+            <p
+              className={`font-semibold ${
+                dayPadupakshi
+                  ? 'text-rose-400'
+                  : dayAdhikara
+                    ? 'text-emerald-400'
+                    : 'text-slate-400'
+              }`}
+            >
+              {lang === 'ta' ? 'பகல்:' : 'Day:'}{' '}
+              {dayPadupakshi
+                ? lang === 'ta'
+                  ? 'படுபட்சி'
+                  : 'Padupakshi'
+                : dayAdhikara
+                  ? lang === 'ta'
+                    ? 'அரசு'
+                    : 'Arasu'
+                  : lang === 'ta'
+                    ? 'இல்லை'
+                    : 'None'}
+            </p>
+            <p
+              className={`font-semibold ${
+                nightPadupakshi
+                  ? 'text-rose-400'
+                  : nightAdhikara
+                    ? 'text-emerald-400'
+                    : 'text-slate-400'
+              }`}
+            >
+              {lang === 'ta' ? 'இரவு:' : 'Night:'}{' '}
+              {nightPadupakshi
+                ? lang === 'ta'
+                  ? 'படுபட்சி'
+                  : 'Padupakshi'
+                : nightAdhikara
+                  ? lang === 'ta'
+                    ? 'அரசு'
+                    : 'Arasu'
+                  : lang === 'ta'
+                    ? 'இல்லை'
+                    : 'None'}
+            </p>
           </div>
         </div>
         {dayEvents.length > 0 && (
