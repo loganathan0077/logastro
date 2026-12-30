@@ -12,6 +12,12 @@ import {
 import type { DailyCalculationBundle } from '../services/calculationOrchestrator';
 import { formatTimeInZone } from '../services/solarService';
 import {
+  findNextGowriSlot,
+  formatGowriCountdown,
+  getGowriBadgeStyle,
+  type GowriSlot,
+} from '../services/gowriEngine';
+import {
   NAKSHATRA_LIST,
   type PersonalPakshiPrefs,
 } from '../services/personalPakshiService';
@@ -23,8 +29,10 @@ interface HomeDashboardProps {
   lunarSource: 'astronomical' | 'manual' | 'unavailable';
   personalBird: BirdCode;
   pakshiPrefs: PersonalPakshiPrefs;
+  gowriSlots: GowriSlot[];
+  nextDayFirstGowri: GowriSlot | null;
   onToggleLunarPhase: (lp: LunarPhase) => void;
-  onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora') => void;
+  onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora' | 'gowri') => void;
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -34,6 +42,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   lunarSource,
   personalBird,
   pakshiPrefs,
+  gowriSlots,
+  nextDayFirstGowri,
   onToggleLunarPhase,
   onNavigate,
 }) => {
@@ -69,6 +79,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     (h) => nowMs >= h.startAt.getTime() && nowMs < h.endAt.getTime(),
   );
   const nextHora = bundle?.horaSlots.find((h) => h.startAt.getTime() > nowMs);
+  const nextGowri = findNextGowriSlot(gowriSlots, nowMs, nextDayFirstGowri);
 
   return (
     <div className="space-y-4">
@@ -237,6 +248,55 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               : '--:--'}
           </span>
         </div>
+      </motion.section>
+
+      {/* Next Gowri Card */}
+      <motion.section
+        initial={{ opacity: 0, y: 11 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.08 }}
+        onClick={() => onNavigate('gowri')}
+        className={`cursor-pointer rounded-2xl border p-4 shadow-lg transition-colors ${
+          nextGowri ? getGowriBadgeStyle(nextGowri.activityCode) : 'border-slate-800 bg-[#0F172A]'
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider opacity-90">
+            {lang === 'ta' ? 'அடுத்த கௌரி' : 'NEXT GOWRI'}
+          </span>
+          {nextGowri && (
+            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase">
+              {nextGowri.classification}
+            </span>
+          )}
+        </div>
+
+        {nextGowri ? (
+          <div className="mt-2 space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-lg font-bold">
+                {lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn}{' '}
+                <span className="text-xs font-normal opacity-80">
+                  ({lang === 'ta' ? nextGowri.nameEn : nextGowri.nameTa})
+                </span>
+              </p>
+              <span className="text-xs">
+                {'⭐'.repeat(Math.max(1, nextGowri.rating))}
+              </span>
+            </div>
+            <p className="font-mono text-xs opacity-90">
+              {formatTimeInZone(nextGowri.startAt, tz, lang)} –{' '}
+              {formatTimeInZone(nextGowri.endAt, tz, lang)}
+            </p>
+            <p className="text-xs font-medium opacity-90">
+              {formatGowriCountdown(nextGowri.startAt.getTime(), nowMs, lang)}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 text-xs opacity-75">
+            {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri Panchangam...'}
+          </p>
+        )}
       </motion.section>
 
       {/* Favourable Overlap Highlight */}

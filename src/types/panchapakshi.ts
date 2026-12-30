@@ -23,7 +23,7 @@ export type FinalStatus =
   | 'ordinary_arasu'
   | 'normal';
 
-export type NavTab = 'home' | 'calendar' | 'panchapakshi' | 'hora' | 'settings';
+export type NavTab = 'home' | 'calendar' | 'panchapakshi' | 'hora' | 'gowri' | 'settings';
 
 export interface PanchapakshiSlot {
   slotIndex: number;

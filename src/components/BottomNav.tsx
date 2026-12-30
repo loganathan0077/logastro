@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Clock, Compass, Home, Settings } from 'lucide-react';
+import { Calendar, Clock, Compass, Home, Settings, Sparkles } from 'lucide-react';
 import type { Language, NavTab } from '../types/panchapakshi';
 
 interface BottomNavProps {
@@ -18,6 +18,7 @@ const NAV_ITEMS: Array<{
   { id: 'calendar', ta: 'தினசரி', en: 'Calendar', icon: Calendar },
   { id: 'panchapakshi', ta: 'பட்சி', en: 'Pakshi', icon: Compass },
   { id: 'hora', ta: 'ஹோரை', en: 'Hora', icon: Clock },
+  { id: 'gowri', ta: 'கௌரி', en: 'Gowri', icon: Sparkles },
   { id: 'settings', ta: 'அமைப்பு', en: 'Settings', icon: Settings },
 ];
 

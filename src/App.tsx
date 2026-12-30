@@ -4,6 +4,7 @@ import { HomeDashboard } from './pages/HomeDashboard';
 import { DailyCalendarPage } from './pages/DailyCalendarPage';
 import { PanchapakshiPage } from './pages/PanchapakshiPage';
 import { HoraPage } from './pages/HoraPage';
+import { GowriPanchangamPage } from './pages/GowriPanchangamPage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { Language, LunarPhase, NavTab } from './types/panchapakshi';
 import {
@@ -24,6 +25,7 @@ import {
   type PersonalPakshiPrefs,
 } from './services/personalPakshiService';
 import { BIRD_LABELS } from './i18n/labels';
+import { calculateGowriSlots, type GowriSlot } from './services/gowriEngine';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
@@ -38,6 +40,10 @@ export function App() {
   const [pakshiPrefs, setPakshiPrefs] = useState<PersonalPakshiPrefs>(() =>
     loadPersonalPakshiPrefs(),
   );
+  const [gowriSlots, setGowriSlots] = useState<GowriSlot[]>([]);
+  const [nextDayFirstGowri, setNextDayFirstGowri] = useState<GowriSlot | null>(null);
+  const [gowriLoading, setGowriLoading] = useState(false);
+  const [gowriError, setGowriError] = useState<string | null>(null);
 
   const personalBird = resolvePersonalBird(pakshiPrefs, lunarPhase);
 
@@ -77,6 +83,59 @@ export function App() {
     };
   }, [location, selectedDate, lunarPhase, personalBird]);
 
+  useEffect(() => {
+    let active = true;
+    const solar = calculateSolarTimes(selectedDate, location.latitude, location.longitude);
+    if (!solar.available || !solar.sunrise || !solar.sunset || !solar.nextSunrise) {
+      setGowriSlots([]);
+      setNextDayFirstGowri(null);
+      return;
+    }
+
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    const weekdayIndex = dt.getUTCDay();
+    const nextDt = new Date(dt);
+    nextDt.setUTCDate(nextDt.getUTCDate() + 1);
+    const nextDateStr = nextDt.toISOString().slice(0, 10);
+    const nextSolar = calculateSolarTimes(nextDateStr, location.latitude, location.longitude);
+
+    setGowriLoading(true);
+    setGowriError(null);
+
+    Promise.all([
+      calculateGowriSlots({
+        sunrise: solar.sunrise,
+        sunset: solar.sunset,
+        nextSunrise: solar.nextSunrise,
+        weekdayIndex,
+      }),
+      nextSolar.available && nextSolar.sunrise && nextSolar.sunset && nextSolar.nextSunrise
+        ? calculateGowriSlots({
+            sunrise: nextSolar.sunrise,
+            sunset: nextSolar.sunset,
+            nextSunrise: nextSolar.nextSunrise,
+            weekdayIndex: nextDt.getUTCDay(),
+          })
+        : Promise.resolve([]),
+    ])
+      .then(([todaySlots, tomorrowSlots]) => {
+        if (!active) return;
+        setGowriSlots(todaySlots);
+        setNextDayFirstGowri(tomorrowSlots[0] ?? null);
+        setGowriLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setGowriError(err instanceof Error ? err.message : 'Failed to load Gowri Panchangam');
+        setGowriLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [location, selectedDate]);
+
   return (
     <div className="min-h-screen bg-[#070B19] text-slate-100 pb-24">
       {/* Top App Bar */}
@@ -112,6 +171,8 @@ export function App() {
             lunarSource={lunarSource}
             personalBird={personalBird}
             pakshiPrefs={pakshiPrefs}
+            gowriSlots={gowriSlots}
+            nextDayFirstGowri={nextDayFirstGowri}
             onToggleLunarPhase={(lp) => {
               setLunarPhase(lp);
               setLunarSource('manual');
@@ -134,6 +195,18 @@ export function App() {
         )}
         {activeTab === 'panchapakshi' && <PanchapakshiPage lang={lang} />}
         {activeTab === 'hora' && <HoraPage lang={lang} />}
+        {activeTab === 'gowri' && (
+          <GowriPanchangamPage
+            lang={lang}
+            location={location}
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
+            solar={bundle?.solar ?? null}
+            gowriSlots={gowriSlots}
+            loading={gowriLoading}
+            error={gowriError}
+          />
+        )}
         {activeTab === 'settings' && (
           <SettingsPage
             lang={lang}
