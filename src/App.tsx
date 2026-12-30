@@ -15,7 +15,7 @@ import {
   runDailyCalculation,
   type DailyCalculationBundle,
 } from './services/calculationOrchestrator';
-import { calculateSolarTimes } from './services/solarService';
+import { calculateSolarTimes, getLocalDateString } from './services/solarService';
 import { calculateAstronomicalLunarPhase } from './services/lunarPhaseService';
 
 export function App() {
@@ -25,7 +25,7 @@ export function App() {
   const [lunarPhase, setLunarPhase] = useState<LunarPhase>('valarpirai');
   const [lunarSource, setLunarSource] = useState<'astronomical' | 'manual' | 'unavailable'>('astronomical');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10),
+    getLocalDateString(new Date(), DEFAULT_COIMBATORE_LOCATION.timezone),
   );
   const [bundle, setBundle] = useState<DailyCalculationBundle | null>(null);
 

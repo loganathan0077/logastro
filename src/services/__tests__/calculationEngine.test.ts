@@ -128,4 +128,19 @@ describe('Stage 4 — Astronomical, Panchapakshi & Hora Engine', () => {
     expect(lunar.source).toBe('astronomical');
     expect(['valarpirai', 'theipirai']).toContain(lunar.phase);
   });
+
+  it('calculates distinct sunrise and sunset for Dec 29, 30, and 31, 2026 in Coimbatore', () => {
+    const d29 = calculateSolarTimes('2026-12-29', 11.0168, 76.9558);
+    const d30 = calculateSolarTimes('2026-12-30', 11.0168, 76.9558);
+    const d31 = calculateSolarTimes('2026-12-31', 11.0168, 76.9558);
+
+    expect(d29.available).toBe(true);
+    expect(d30.available).toBe(true);
+    expect(d31.available).toBe(true);
+
+    expect(d29.sunrise!.getTime()).not.toBe(d30.sunrise!.getTime());
+    expect(d30.sunrise!.getTime()).not.toBe(d31.sunrise!.getTime());
+    expect(d29.sunset!.getTime()).not.toBe(d30.sunset!.getTime());
+    expect(d30.sunset!.getTime()).not.toBe(d31.sunset!.getTime());
+  });
 });

@@ -84,17 +84,31 @@ export function calculateSolarTimes(
 }
 
 /**
+ * Returns YYYY-MM-DD in the given IANA timezone (e.g. 'Asia/Kolkata').
+ */
+export function getLocalDateString(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+/**
  * Formats a Date in the specified IANA timezone.
  */
 export function formatTimeInZone(
   date: Date | null,
   timezone: string,
   lang: 'ta' | 'en' = 'en',
+  includeSeconds = true,
 ): string {
   if (!date) return '--:--';
   return date.toLocaleTimeString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
     hour: '2-digit',
     minute: '2-digit',
+    ...(includeSeconds ? { second: '2-digit' } : {}),
     hour12: true,
     timeZone: timezone,
   });
