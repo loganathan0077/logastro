@@ -17,6 +17,13 @@ import {
 } from './services/calculationOrchestrator';
 import { calculateSolarTimes, getLocalDateString } from './services/solarService';
 import { calculateAstronomicalLunarPhase } from './services/lunarPhaseService';
+import {
+  loadPersonalPakshiPrefs,
+  resolvePersonalBird,
+  savePersonalPakshiPrefs,
+  type PersonalPakshiPrefs,
+} from './services/personalPakshiService';
+import { BIRD_LABELS } from './i18n/labels';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
@@ -28,6 +35,16 @@ export function App() {
     getLocalDateString(new Date(), DEFAULT_COIMBATORE_LOCATION.timezone),
   );
   const [bundle, setBundle] = useState<DailyCalculationBundle | null>(null);
+  const [pakshiPrefs, setPakshiPrefs] = useState<PersonalPakshiPrefs>(() =>
+    loadPersonalPakshiPrefs(),
+  );
+
+  const personalBird = resolvePersonalBird(pakshiPrefs, lunarPhase);
+
+  const handleChangePakshiPrefs = (next: PersonalPakshiPrefs) => {
+    setPakshiPrefs(next);
+    savePersonalPakshiPrefs(next);
+  };
 
   useEffect(() => {
     getDefaultLocation().then(setLocation);
@@ -51,13 +68,14 @@ export function App() {
       location,
       calcDate: selectedDate,
       lunarPhase,
+      birdCode: personalBird,
     }).then((res) => {
       if (active) setBundle(res);
     });
     return () => {
       active = false;
     };
-  }, [location, selectedDate, lunarPhase]);
+  }, [location, selectedDate, lunarPhase, personalBird]);
 
   return (
     <div className="min-h-screen bg-[#070B19] text-slate-100 pb-24">
@@ -69,7 +87,9 @@ export function App() {
               {lang === 'ta' ? 'பஞ்சபட்சி கணிப்பான்' : 'Pancha Pakshi'}
             </h1>
             <p className="text-[11px] text-slate-400">
-              {lang === 'ta' ? `வல்லூறு • ${location.name_ta}` : `Vallooru • ${location.name}`}
+              {lang === 'ta'
+                ? `${BIRD_LABELS[personalBird].ta} • ${location.name_ta}`
+                : `${BIRD_LABELS[personalBird].en.split(' ')[0]} • ${location.name}`}
             </p>
           </div>
           <button
@@ -90,6 +110,8 @@ export function App() {
             bundle={bundle}
             lunarPhase={lunarPhase}
             lunarSource={lunarSource}
+            personalBird={personalBird}
+            pakshiPrefs={pakshiPrefs}
             onToggleLunarPhase={(lp) => {
               setLunarPhase(lp);
               setLunarSource('manual');
@@ -118,6 +140,9 @@ export function App() {
             onToggleLang={setLang}
             location={location}
             onChangeLocation={setLocation}
+            pakshiPrefs={pakshiPrefs}
+            onChangePakshiPrefs={handleChangePakshiPrefs}
+            lunarPhase={lunarPhase}
           />
         )}
       </main>

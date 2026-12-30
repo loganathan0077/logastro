@@ -96,6 +96,7 @@ export async function runDailyCalculation(params: {
     nextSunrise: solar.nextSunrise,
     weekdayIndex,
     lunarPhase,
+    birdCode,
   });
 
   const horaSlots = await calculateHoraSlots({

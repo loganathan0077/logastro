@@ -1,11 +1,20 @@
 import { supabase } from '../lib/supabase';
 import type {
   ActivityCode,
+  BirdCode,
   DayPart,
   FinalStatus,
   LunarPhase,
   PanchapakshiSlot,
 } from '../types/panchapakshi';
+
+const BIRD_CODE_TO_TA: Record<BirdCode, string> = {
+  vallooru: 'வல்லூறு',
+  aanthai: 'ஆந்தை',
+  kagam: 'காகம்',
+  kozhi: 'கோழி',
+  mayil: 'மயில்',
+};
 
 /**
  * Explicit offline-only fallback schedules (used ONLY when Supabase is not configured).
@@ -131,8 +140,17 @@ export async function calculateVallooruIntervals(params: {
   nextSunrise: Date;
   weekdayIndex: number;
   lunarPhase: LunarPhase;
+  birdCode?: BirdCode;
 }): Promise<PanchapakshiSlot[]> {
-  const { sunrise, sunset, nextSunrise, weekdayIndex, lunarPhase } = params;
+  const {
+    sunrise,
+    sunset,
+    nextSunrise,
+    weekdayIndex,
+    lunarPhase,
+    birdCode = 'vallooru',
+  } = params;
+  const birdTa = BIRD_CODE_TO_TA[birdCode];
 
   const dayDurationMs = sunset.getTime() - sunrise.getTime();
   const nightDurationMs = nextSunrise.getTime() - sunset.getTime();
@@ -154,14 +172,14 @@ export async function calculateVallooruIntervals(params: {
         supabase
           .from('pp_source_schedules')
           .select('part_ta, slot_index, activity_ta, fill_hex, padupakshi_raw')
-          .eq('bird_ta', 'வல்லூறு')
+          .eq('bird_ta', birdTa)
           .eq('lunar_phase_ta', lunarPhase)
           .eq('weekday_ta', weekdayTa)
           .order('slot_index', { ascending: true }),
         supabase
           .from('pp_padupakshi_rules')
           .select('part, is_padupakshi, is_adhikara_pakshi')
-          .eq('bird_code', 'vallooru')
+          .eq('bird_code', birdCode)
           .eq('lunar_phase', lunarPhase)
           .eq('weekday_index', weekdayIndex),
       ]);

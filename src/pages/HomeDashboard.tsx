@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Moon, Sunrise, Sunset, ShieldAlert, Sparkles, Clock } from 'lucide-react';
-import type { Language, LunarPhase } from '../types/panchapakshi';
+import type { BirdCode, Language, LunarPhase } from '../types/panchapakshi';
 import {
   ACTIVITY_LABELS,
   BIRD_LABELS,
@@ -11,12 +11,18 @@ import {
 } from '../i18n/labels';
 import type { DailyCalculationBundle } from '../services/calculationOrchestrator';
 import { formatTimeInZone } from '../services/solarService';
+import {
+  NAKSHATRA_LIST,
+  type PersonalPakshiPrefs,
+} from '../services/personalPakshiService';
 
 interface HomeDashboardProps {
   lang: Language;
   bundle: DailyCalculationBundle | null;
   lunarPhase: LunarPhase;
   lunarSource: 'astronomical' | 'manual' | 'unavailable';
+  personalBird: BirdCode;
+  pakshiPrefs: PersonalPakshiPrefs;
   onToggleLunarPhase: (lp: LunarPhase) => void;
   onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora') => void;
 }
@@ -26,6 +32,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   bundle,
   lunarPhase,
   lunarSource,
+  personalBird,
+  pakshiPrefs,
   onToggleLunarPhase,
   onNavigate,
 }) => {
@@ -140,11 +148,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         className="rounded-2xl border border-amber-400/30 bg-[#0F172A] p-4 shadow-xl"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-            {lang === 'ta' ? 'தற்போதைய நிலை' : 'CURRENT STATUS'}
-          </span>
-          <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
-            {lang === 'ta' ? BIRD_LABELS.vallooru.ta : BIRD_LABELS.vallooru.en}
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+              {lang === 'ta' ? 'தற்போதைய நிலை' : 'CURRENT STATUS'}
+            </span>
+            <p className="text-[11px] text-slate-400">
+              {pakshiPrefs.method === 'nakshatra'
+                ? (() => {
+                    const n = NAKSHATRA_LIST.find((x) => x.id === pakshiPrefs.nakshatraId);
+                    return n ? (lang === 'ta' ? `நட்சத்திரம்: ${n.ta}` : `Star: ${n.en}`) : '';
+                  })()
+                : `${lang === 'ta' ? 'அட்சரப் பட்சி' : 'Akshara'}: ${pakshiPrefs.aksharaLetter}${pakshiPrefs.aksharaName ? ` (${pakshiPrefs.aksharaName})` : ''}`}
+            </p>
+          </div>
+          <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+            {BIRD_LABELS[personalBird].ta} • {BIRD_LABELS[personalBird].en.split(' ')[0]}
           </span>
         </div>
 
