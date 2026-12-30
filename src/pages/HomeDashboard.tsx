@@ -17,6 +17,7 @@ import {
   getGowriBadgeStyle,
   type GowriSlot,
 } from '../services/gowriEngine';
+import { CombinedLiveTimeline } from '../components/CombinedLiveTimeline';
 import {
   NAKSHATRA_LIST,
   type PersonalPakshiPrefs,
@@ -357,6 +358,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </button>
         </div>
       </motion.section>
+      {/* Combined Live Timeline (Pakshi, Hora, Gowri) */}
+      <CombinedLiveTimeline
+        lang={lang}
+        timezone={tz}
+        nowMs={nowMs}
+        sunrise={bundle?.solar.sunrise ?? null}
+        sunset={bundle?.solar.sunset ?? null}
+        nextSunrise={bundle?.solar.nextSunrise ?? null}
+        panchapakshiSlots={bundle?.panchapakshiSlots ?? []}
+        horaSlots={bundle?.horaSlots ?? []}
+        gowriSlots={gowriSlots}
+      />
     </div>
   );
 };

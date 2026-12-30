@@ -5,6 +5,7 @@ import {
   findNextGowriSlot,
   formatGowriCountdown,
 } from './gowriEngine';
+import { computeTimelinePercent } from '../components/CombinedLiveTimeline';
 
 describe('Gowri Panchangam Engine (Live Supabase)', () => {
   it('loads all 7 weekdays (112 entries: 8 day + 8 night per weekday) with no gaps or overlaps', async () => {
@@ -91,5 +92,14 @@ describe('Gowri Panchangam Engine (Live Supabase)', () => {
     const in25Min = now + 25 * 60_000;
     expect(formatGowriCountdown(in25Min, now, 'ta')).toBe('தொடங்க இன்னும் 25 நிமிடங்கள்');
     expect(formatGowriCountdown(in25Min, now, 'en')).toBe('Starts in 25 min');
+  });
+
+  it('computes shared timeline percentage accurately across sunrise, sunset, and next sunrise', () => {
+    const start = 1_000_000;
+    const total = 86_400_000;
+    expect(computeTimelinePercent(start, start, total)).toBe(0);
+    expect(computeTimelinePercent(start + total / 2, start, total)).toBe(50);
+    expect(computeTimelinePercent(start + total, start, total)).toBe(100);
+    expect(computeTimelinePercent(start - 5000, start, total)).toBe(0);
   });
 });
