@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Moon, Sunrise, Sunset, ShieldAlert, Sparkles, Clock } from 'lucide-react';
+import { MapPin, Moon, Sunrise, Sunset, ShieldAlert, Clock } from 'lucide-react';
 import type { BirdCode, Language, LunarPhase } from '../types/panchapakshi';
 import {
   ACTIVITY_LABELS,
@@ -80,6 +80,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     (h) => nowMs >= h.startAt.getTime() && nowMs < h.endAt.getTime(),
   );
   const nextHora = bundle?.horaSlots.find((h) => h.startAt.getTime() > nowMs);
+  const currentGowri = gowriSlots.find(
+    (g) => nowMs >= g.startAt.getTime() && nowMs < g.endAt.getTime(),
+  );
   const nextGowri = findNextGowriSlot(gowriSlots, nowMs, nextDayFirstGowri);
 
   return (
@@ -251,111 +254,90 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
       </motion.section>
 
-      {/* Next Gowri Card */}
+      {/* Gowri Panchangam Card (Current & Next) */}
       <motion.section
         initial={{ opacity: 0, y: 11 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.08 }}
         onClick={() => onNavigate('gowri')}
-        className={`cursor-pointer rounded-2xl border p-4 shadow-lg transition-colors ${
-          nextGowri ? getGowriBadgeStyle(nextGowri.activityCode) : 'border-slate-800 bg-[#0F172A]'
-        }`}
+        className="cursor-pointer rounded-2xl border border-amber-500/25 bg-[#0F172A] p-4 shadow-lg space-y-3"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider opacity-90">
-            {lang === 'ta' ? 'அடுத்த கௌரி' : 'NEXT GOWRI'}
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+            {lang === 'ta' ? 'கௌரி பஞ்சாங்கம்' : 'Gowri Panchangam'}
           </span>
-          {nextGowri && (
-            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase">
-              {nextGowri.classification}
-            </span>
+          <span className="text-[11px] text-amber-300/80">
+            {lang === 'ta' ? 'விவரம் →' : 'Details →'}
+          </span>
+        </div>
+
+        {/* Current Gowri */}
+        <div
+          className={`rounded-xl border p-3 ${
+            currentGowri ? getGowriBadgeStyle(currentGowri.activityCode) : 'border-slate-800 bg-slate-900/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-[10px] uppercase opacity-85">
+            <span>{lang === 'ta' ? 'தற்போதைய கௌரி' : 'Current Gowri'}</span>
+            {currentGowri && <span>{currentGowri.classification}</span>}
+          </div>
+          {currentGowri ? (
+            <div className="mt-1 space-y-0.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-base font-bold">
+                  {lang === 'ta' ? currentGowri.nameTa : currentGowri.nameEn}{' '}
+                  <span className="text-xs font-normal opacity-80">
+                    ({lang === 'ta' ? currentGowri.nameEn : currentGowri.nameTa})
+                  </span>
+                </p>
+                <span className="text-xs">{'⭐'.repeat(Math.max(1, currentGowri.rating))}</span>
+              </div>
+              <p className="font-mono text-xs opacity-90">
+                {formatTimeInZone(currentGowri.startAt, tz, lang)} –{' '}
+                {formatTimeInZone(currentGowri.endAt, tz, lang)}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-xs opacity-75">
+              {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri...'}
+            </p>
           )}
         </div>
 
-        {nextGowri ? (
-          <div className="mt-2 space-y-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-lg font-bold">
-                {lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn}{' '}
-                <span className="text-xs font-normal opacity-80">
-                  ({lang === 'ta' ? nextGowri.nameEn : nextGowri.nameTa})
-                </span>
-              </p>
-              <span className="text-xs">
-                {'⭐'.repeat(Math.max(1, nextGowri.rating))}
-              </span>
-            </div>
-            <p className="font-mono text-xs opacity-90">
-              {formatTimeInZone(nextGowri.startAt, tz, lang)} –{' '}
-              {formatTimeInZone(nextGowri.endAt, tz, lang)}
-            </p>
-            <p className="text-xs font-medium opacity-90">
-              {formatGowriCountdown(nextGowri.startAt.getTime(), nowMs, lang)}
-            </p>
+        {/* Next Gowri */}
+        <div
+          className={`rounded-xl border p-3 ${
+            nextGowri ? getGowriBadgeStyle(nextGowri.activityCode) : 'border-slate-800 bg-slate-900/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-[10px] uppercase opacity-85">
+            <span>{lang === 'ta' ? 'அடுத்த கௌரி' : 'Next Gowri'}</span>
+            {nextGowri && <span>{nextGowri.classification}</span>}
           </div>
-        ) : (
-          <p className="mt-2 text-xs opacity-75">
-            {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri Panchangam...'}
-          </p>
-        )}
-      </motion.section>
-
-      {/* Favourable Overlap Highlight */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="rounded-2xl border border-emerald-500/25 bg-emerald-950/20 p-4"
-      >
-        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
-          <Sparkles className="h-4 w-4" />
-          <span>
-            {lang === 'ta'
-              ? 'அரசு + சுப ஹோரை சாதகமான நேரம்'
-              : 'Arasu + Subha Hora Favourable Windows'}
-          </span>
-        </div>
-
-        {bundle && bundle.favourableWindows.length > 0 ? (
-          <div className="mt-2 space-y-1.5">
-            {bundle.favourableWindows.map((w, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between rounded-lg bg-emerald-950/40 px-3 py-2 text-xs"
-              >
-                <span className="font-medium text-emerald-200">
-                  {formatTimeInZone(w.startAt, tz, lang)} – {formatTimeInZone(w.endAt, tz, lang)}
-                </span>
-                <span className="text-emerald-300">
-                  {lang === 'ta' ? PLANET_LABELS[w.planet].ta : PLANET_LABELS[w.planet].en} (
-                  {w.durationMinutes}m)
-                </span>
+          {nextGowri ? (
+            <div className="mt-1 space-y-0.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-base font-bold">
+                  {lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn}{' '}
+                  <span className="text-xs font-normal opacity-80">
+                    ({lang === 'ta' ? nextGowri.nameEn : nextGowri.nameTa})
+                  </span>
+                </p>
+                <span className="text-xs">{'⭐'.repeat(Math.max(1, nextGowri.rating))}</span>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-1.5 text-xs text-slate-300">
-            {lang === 'ta'
-              ? 'இன்று சாதகமான அரசு + சுப ஹோரை இணைப்பு இல்லை (அல்லது படுபட்சி நாள்).'
-              : 'No favourable Arasu + Subha Hora overlaps for this date/phase.'}
-          </p>
-        )}
-
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('calendar')}
-            className="rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/25"
-          >
-            {lang === 'ta' ? 'தினசரி அட்டவணை' : 'Daily Schedule'}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('hora')}
-            className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-          >
-            {lang === 'ta' ? 'ஹோரை பார்க்க' : 'View Hora'}
-          </button>
+              <p className="font-mono text-xs opacity-90">
+                {formatTimeInZone(nextGowri.startAt, tz, lang)} –{' '}
+                {formatTimeInZone(nextGowri.endAt, tz, lang)}
+              </p>
+              <p className="text-xs font-medium opacity-90">
+                {formatGowriCountdown(nextGowri.startAt.getTime(), nowMs, lang)}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-xs opacity-75">
+              {lang === 'ta' ? 'கௌரி தகவல் ஏற்றப்படுகிறது...' : 'Loading Gowri...'}
+            </p>
+          )}
         </div>
       </motion.section>
       {/* Combined Live Timeline (Pakshi, Hora, Gowri) */}
