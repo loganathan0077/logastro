@@ -7,7 +7,7 @@ import type {
   PlanetCode,
 } from '../types/panchapakshi';
 import { ACTIVITY_LABELS, PLANET_LABELS } from '../i18n/labels';
-import type { GowriSlot } from '../services/gowriEngine';
+import { getGowriQualityLabel, type GowriSlot } from '../services/gowriEngine';
 import { getCurrentHora } from '../services/horaEngine';
 import { calculateNallaNeram } from '../services/nallaNeramEngine';
 import { formatTimeInZone } from '../services/solarService';
@@ -24,6 +24,17 @@ interface CombinedLiveTimelineProps {
   horaSlots: HoraSlot[];
   gowriSlots: GowriSlot[];
 }
+
+const PAKSHI_QUALITY_LABELS: Record<
+  ActivityCode,
+  { ta: string; en: string; colorClass: string }
+> = {
+  arasu: { ta: 'மிகச் சிறந்தது', en: 'Excellent', colorClass: 'text-emerald-400' },
+  oon: { ta: 'நல்லது', en: 'Good', colorClass: 'text-green-400' },
+  nadai: { ta: 'சுபம்', en: 'Auspicious', colorClass: 'text-sky-400' },
+  thuyil: { ta: 'மிதமானது', en: 'Moderate', colorClass: 'text-amber-300' },
+  saavu: { ta: 'தவிர்க்கவும்', en: 'Avoid', colorClass: 'text-rose-400' },
+};
 
 const PAKSHI_COLORS: Record<ActivityCode, string> = {
   arasu: 'bg-emerald-600/85 text-white',
@@ -492,25 +503,11 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
             </p>
             {inspectPakshi && (
               <p
-                className={`mt-0.5 text-[9px] font-medium ${
-                  inspectPakshi.isPadupakshi
-                    ? 'text-rose-400'
-                    : inspectPakshi.isAdhikaraPakshi
-                      ? 'text-emerald-400'
-                      : 'text-slate-400'
-                }`}
+                className={`mt-0.5 text-[9px] font-medium ${PAKSHI_QUALITY_LABELS[inspectPakshi.activity].colorClass}`}
               >
-                {inspectPakshi.isPadupakshi
-                  ? lang === 'ta'
-                    ? 'படுபட்சி'
-                    : 'Padupakshi'
-                  : inspectPakshi.isAdhikaraPakshi
-                    ? lang === 'ta'
-                      ? 'அதிகார பட்சி'
-                      : 'Adhikara'
-                    : lang === 'ta'
-                      ? 'சாதாரணம்'
-                      : 'Normal'}
+                {lang === 'ta'
+                  ? PAKSHI_QUALITY_LABELS[inspectPakshi.activity].ta
+                  : PAKSHI_QUALITY_LABELS[inspectPakshi.activity].en}
               </p>
             )}
           </div>
@@ -550,21 +547,14 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                   : inspectGowri.nameEn
                 : '--'}
             </p>
-            {inspectGowri && (
-              <p
-                className={`mt-0.5 text-[9px] font-medium ${
-                  inspectGowri.classification === 'good' ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {inspectGowri.classification === 'good'
-                  ? lang === 'ta'
-                    ? 'நல்லது'
-                    : 'Good'
-                  : lang === 'ta'
-                    ? 'தவிர்க்கவும்'
-                    : 'Avoid'}
-              </p>
-            )}
+            {inspectGowri && (() => {
+              const q = getGowriQualityLabel(inspectGowri.classification, lang);
+              return (
+                <p className={`mt-0.5 text-[9px] font-medium ${q.colorClass}`}>
+                  {q.label}
+                </p>
+              );
+            })()}
           </div>
         </div>
       </div>

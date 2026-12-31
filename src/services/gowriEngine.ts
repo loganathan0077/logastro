@@ -3,6 +3,28 @@ import type { DayPart, Language } from '../types/panchapakshi';
 
 export type GowriClassification = 'excellent' | 'good' | 'moderate' | 'avoid';
 
+export const GOWRI_QUALITY_LABELS: Record<
+  GowriClassification,
+  { ta: string; en: string; colorClass: string }
+> = {
+  excellent: { ta: 'மிகச்சிறந்தது', en: 'EXCELLENT', colorClass: 'text-emerald-400' },
+  good: { ta: 'நல்லது', en: 'GOOD', colorClass: 'text-green-400' },
+  moderate: { ta: 'மிதமானது', en: 'MODERATE', colorClass: 'text-amber-300' },
+  avoid: { ta: 'தவிர்க்கவும்', en: 'AVOID', colorClass: 'text-rose-400' },
+};
+
+export function getGowriQualityLabel(
+  classification: GowriClassification,
+  lang: Language,
+): { label: string; colorClass: string } {
+  const key = String(classification).toLowerCase() as GowriClassification;
+  const entry = GOWRI_QUALITY_LABELS[key] ?? GOWRI_QUALITY_LABELS.avoid;
+  return {
+    label: lang === 'ta' ? entry.ta : entry.en,
+    colorClass: entry.colorClass,
+  };
+}
+
 export interface GowriActivityInfo {
   activity_code: string;
   name_ta: string;
