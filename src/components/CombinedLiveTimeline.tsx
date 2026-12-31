@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import type {
   ActivityCode,
   HoraSlot,
@@ -6,6 +6,7 @@ import type {
   PanchapakshiSlot,
   PlanetCode,
 } from '../types/panchapakshi';
+import { ACTIVITY_LABELS, PLANET_LABELS } from '../i18n/labels';
 import type { GowriSlot } from '../services/gowriEngine';
 import { getCurrentHora } from '../services/horaEngine';
 import { calculateNallaNeram } from '../services/nallaNeramEngine';
@@ -209,6 +210,10 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   horaSlots,
   gowriSlots,
 }) => {
+  const [inspectMs, setInspectMs] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+
   if (!sunrise || !sunset || !nextSunrise) {
     return null;
   }
@@ -237,6 +242,34 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
     hour12: true,
     timeZone: timezone,
   });
+
+  const activeInspectMs =
+    inspectMs !== null
+      ? Math.max(startMs, Math.min(endMs, inspectMs))
+      : Math.max(startMs, Math.min(endMs, nowMs));
+  const inspectPercent = computeTimelinePercent(activeInspectMs, startMs, totalMs);
+  const inspectLabel = new Date(activeInspectMs).toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: timezone,
+  });
+
+  const inspectPakshi = panchapakshiSlots.find(
+    (s) => activeInspectMs >= s.startAt.getTime() && activeInspectMs < s.endAt.getTime(),
+  );
+  const inspectHora = getCurrentHora(activeInspectMs, horaSlots);
+  const inspectGowri = gowriSlots.find(
+    (g) => activeInspectMs >= g.startAt.getTime() && activeInspectMs < g.endAt.getTime(),
+  );
+
+  const updateInspectFromClientX = (clientX: number) => {
+    if (!trackRef.current) return;
+    const rect = trackRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    setInspectMs(Math.round(startMs + ratio * totalMs));
+  };
 
   return (
     <section className="rounded-2xl border border-amber-500/20 bg-[#050814] p-4 shadow-xl space-y-3">
@@ -268,9 +301,12 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
 
           {/* Rows Wrapper with Single Vertical Current-Time Line */}
           <div className="relative space-y-2">
-            {/* Single Vertical White Current-Time Line aligned to flex-1 bars (left-14 right-0) */}
-            {showNowMarker && (
-              <div className="pointer-events-none absolute top-0 bottom-0 left-14 right-0 z-20">
+            {/* Single Vertical White Current-Time Line & Draggable Gold Inspection Marker */}
+            <div
+              ref={trackRef}
+              className="pointer-events-none absolute top-0 bottom-0 left-14 right-0 z-20"
+            >
+              {showNowMarker && (
                 <div
                   className="absolute top-0 bottom-0"
                   style={{ left: `${nowPercent}%` }}
@@ -282,8 +318,41 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                   <div className="h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
                   <div className="absolute -bottom-1 -translate-x-1/2 h-2 w-2 rounded-full bg-white" />
                 </div>
+              )}
+
+              {/* Draggable Gold Inspection Time Marker */}
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label={lang === 'ta' ? 'தேர்ந்தெடுத்த நேரம்' : 'Inspection Time'}
+                aria-valuemin={startMs}
+                aria-valuemax={endMs}
+                aria-valuenow={activeInspectMs}
+                style={{ left: `${inspectPercent}%` }}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setIsDragging(true);
+                  updateInspectFromClientX(e.clientX);
+                }}
+                onPointerMove={(e) => {
+                  if (!isDragging) return;
+                  e.preventDefault();
+                  updateInspectFromClientX(e.clientX);
+                }}
+                onPointerUp={() => setIsDragging(false)}
+                onPointerCancel={() => setIsDragging(false)}
+                className="pointer-events-auto absolute top-0 bottom-0 z-30 w-6 -ml-3 cursor-ew-resize touch-none select-none"
+              >
+                <div className="mx-auto -translate-y-6 w-fit rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-slate-950 shadow whitespace-nowrap">
+                  {inspectLabel}
+                </div>
+                <div className="mx-auto -mt-1 h-3 w-3 rounded-full border-2 border-slate-950 bg-amber-400 shadow" />
+                <div className="mx-auto h-full w-[2px] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+                <div className="mx-auto -mt-1 h-2.5 w-2.5 rounded-full bg-amber-400" />
               </div>
-            )}
+            </div>
 
             {/* ROW 1: பட்சி (Panchapakshi) */}
             <div className="flex items-center gap-2">
@@ -391,6 +460,111 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                 })}
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Selected Inspection Time Information Panel */}
+      <div className="mt-3 rounded-xl border border-amber-500/25 bg-slate-950/70 p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-amber-300">
+            {lang === 'ta' ? 'தேர்ந்தெடுத்த நேரம்:' : 'Selected Time:'}{' '}
+            <span className="font-mono text-amber-100">{inspectLabel}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setInspectMs(null)}
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
+          >
+            {lang === 'ta' ? 'தற்போதைய நேரம்' : 'Current Time'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5">
+            <p className="text-[10px] text-slate-400">{lang === 'ta' ? 'பட்சி' : 'Pakshi'}</p>
+            <p className="mt-0.5 font-semibold text-amber-300">
+              {inspectPakshi
+                ? lang === 'ta'
+                  ? ACTIVITY_LABELS[inspectPakshi.activity].ta
+                  : ACTIVITY_LABELS[inspectPakshi.activity].en
+                : '--'}
+            </p>
+            {inspectPakshi && (
+              <p
+                className={`mt-0.5 text-[9px] font-medium ${
+                  inspectPakshi.isPadupakshi
+                    ? 'text-rose-400'
+                    : inspectPakshi.isAdhikaraPakshi
+                      ? 'text-emerald-400'
+                      : 'text-slate-400'
+                }`}
+              >
+                {inspectPakshi.isPadupakshi
+                  ? lang === 'ta'
+                    ? 'படுபட்சி'
+                    : 'Padupakshi'
+                  : inspectPakshi.isAdhikaraPakshi
+                    ? lang === 'ta'
+                      ? 'அதிகார பட்சி'
+                      : 'Adhikara'
+                    : lang === 'ta'
+                      ? 'சாதாரணம்'
+                      : 'Normal'}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5">
+            <p className="text-[10px] text-slate-400">{lang === 'ta' ? 'ஹோரை' : 'Hora'}</p>
+            <p className="mt-0.5 font-semibold text-slate-100">
+              {inspectHora
+                ? lang === 'ta'
+                  ? PLANET_LABELS[inspectHora.planet].ta
+                  : PLANET_LABELS[inspectHora.planet].en
+                : '--'}
+            </p>
+            {inspectHora && (
+              <p
+                className={`mt-0.5 text-[9px] font-medium ${
+                  inspectHora.isSubha ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {inspectHora.isSubha
+                  ? lang === 'ta'
+                    ? 'சுபம்'
+                    : 'Subha'
+                  : lang === 'ta'
+                    ? 'அசுபம்'
+                    : 'Asubha'}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5">
+            <p className="text-[10px] text-slate-400">{lang === 'ta' ? 'கௌரி' : 'Gowri'}</p>
+            <p className="mt-0.5 font-semibold text-emerald-300">
+              {inspectGowri
+                ? lang === 'ta'
+                  ? inspectGowri.nameTa
+                  : inspectGowri.nameEn
+                : '--'}
+            </p>
+            {inspectGowri && (
+              <p
+                className={`mt-0.5 text-[9px] font-medium ${
+                  inspectGowri.classification === 'good' ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {inspectGowri.classification === 'good'
+                  ? lang === 'ta'
+                    ? 'நல்லது'
+                    : 'Good'
+                  : lang === 'ta'
+                    ? 'தவிர்க்கவும்'
+                    : 'Avoid'}
+              </p>
+            )}
           </div>
         </div>
       </div>

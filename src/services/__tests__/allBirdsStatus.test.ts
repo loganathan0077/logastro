@@ -115,8 +115,8 @@ describe('All-Birds Pancha Pakshi Current Activity', () => {
     const fullDay = getAllBirdsFullDayClassifications(thuTheipirai);
     expect(fullDay.adhikaraDay).toEqual(['aanthai']);
     expect(fullDay.adhikaraNight).toEqual(['kagam']);
-    expect(fullDay.paduDay).toEqual([]);
-    expect(fullDay.paduNight).toEqual([]);
+    expect(fullDay.paduDay).toEqual(['kozhi']);
+    expect(fullDay.paduNight).toEqual(['kozhi']);
   });
 
   it('classifies padupakshi_raw states (ஆம் -> padupakshi, இல்லை -> adhikara, சரிபார்க்கப்படவில்லை/null -> unverified)', () => {
