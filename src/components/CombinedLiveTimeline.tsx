@@ -8,6 +8,7 @@ import type {
 } from '../types/panchapakshi';
 import type { GowriSlot } from '../services/gowriEngine';
 import { getCurrentHora } from '../services/horaEngine';
+import { calculateNallaNeram } from '../services/nallaNeramEngine';
 import { formatTimeInZone } from '../services/solarService';
 
 interface CombinedLiveTimelineProps {
@@ -17,6 +18,7 @@ interface CombinedLiveTimelineProps {
   sunrise: Date | null;
   sunset: Date | null;
   nextSunrise: Date | null;
+  weekdayIndex?: number;
   panchapakshiSlots: PanchapakshiSlot[];
   horaSlots: HoraSlot[];
   gowriSlots: GowriSlot[];
@@ -78,6 +80,123 @@ export function computeTimelinePercent(
   return Math.max(0, Math.min(100, ((timeMs - startMs) / totalMs) * 100));
 }
 
+const RAHU_PART_BY_WEEKDAY = [8, 2, 7, 5, 6, 4, 3];
+const YAMA_PART_BY_WEEKDAY = [5, 4, 3, 2, 1, 7, 6];
+const GULIKAI_PART_BY_WEEKDAY = [7, 6, 5, 4, 3, 2, 1];
+
+function parseClockOnDate(baseDate: Date, clockStr: string, timezone: string): Date | null {
+  const m = clockStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return null;
+  let hour = parseInt(m[1], 10);
+  const minute = parseInt(m[2], 10);
+  const ampm = m[3].toUpperCase();
+  if (ampm === 'PM' && hour !== 12) hour += 12;
+  if (ampm === 'AM' && hour === 12) hour = 0;
+
+  // Format baseDate in target timezone as YYYY-MM-DD
+  const ymd = baseDate.toLocaleDateString('en-CA', { timeZone: timezone });
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  // Use Asia/Kolkata (+05:30) or compute offset from baseDate
+  const tzOffsetMin = Math.round(
+    (new Date(baseDate.toLocaleString('en-US', { timeZone: timezone })).getTime() -
+      new Date(baseDate.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()) /
+      60000,
+  );
+  const sign = tzOffsetMin >= 0 ? '+' : '-';
+  const absMin = Math.abs(tzOffsetMin);
+  const offH = String(Math.floor(absMin / 60)).padStart(2, '0');
+  const offM = String(absMin % 60).padStart(2, '0');
+  return new Date(`${ymd}T${hh}:${mm}:00${sign}${offH}:${offM}`);
+}
+
+export interface DailyTimelineSegment {
+  id: string;
+  labelTa: string;
+  labelTaLines: [string, string];
+  labelEn: string;
+  startAt: Date;
+  endAt: Date;
+  colorClass: string;
+}
+
+export function buildDailyTimelineSegments(
+  sunrise: Date,
+  sunset: Date,
+  weekdayIndex: number,
+  timezone: string,
+): DailyTimelineSegment[] {
+  const dayMs = sunset.getTime() - sunrise.getTime();
+  const partMs = dayMs / 8;
+  const makePart = (part: number) => ({
+    startAt: new Date(sunrise.getTime() + (part - 1) * partMs),
+    endAt: new Date(sunrise.getTime() + part * partMs),
+  });
+
+  const rahu = makePart(RAHU_PART_BY_WEEKDAY[weekdayIndex] ?? 8);
+  const yama = makePart(YAMA_PART_BY_WEEKDAY[weekdayIndex] ?? 5);
+  const gulikai = makePart(GULIKAI_PART_BY_WEEKDAY[weekdayIndex] ?? 7);
+
+  const segments: DailyTimelineSegment[] = [
+    {
+      id: 'rahu',
+      labelTa: 'ராகு காலம்',
+      labelTaLines: ['ராகு', 'காலம்'],
+      labelEn: 'Rahu',
+      ...rahu,
+      colorClass: 'bg-[#DC2626] text-white',
+    },
+    {
+      id: 'yama',
+      labelTa: 'எமகண்டம்',
+      labelTaLines: ['எம', 'கண்டம்'],
+      labelEn: 'Yama',
+      ...yama,
+      colorClass: 'bg-[#7C3AED] text-white',
+    },
+    {
+      id: 'gulikai',
+      labelTa: 'குளிகை',
+      labelTaLines: ['குளி', 'கை'],
+      labelEn: 'Gulikai',
+      ...gulikai,
+      colorClass: 'bg-[#0D9488] text-white',
+    },
+  ];
+
+  const nn = calculateNallaNeram(weekdayIndex);
+  const mStart = parseClockOnDate(sunrise, nn.morningStart, timezone);
+  const mEnd = parseClockOnDate(sunrise, nn.morningEnd, timezone);
+  if (mStart && mEnd) {
+    segments.push({
+      id: 'nalla-am',
+      labelTa: 'நல்ல நேரம்',
+      labelTaLines: ['நல்ல', 'நேரம்'],
+      labelEn: 'Nalla',
+      startAt: mStart,
+      endAt: mEnd,
+      colorClass: 'bg-[#EAB308] text-slate-950',
+    });
+  }
+  if (nn.eveningStart && nn.eveningEnd) {
+    const eStart = parseClockOnDate(sunrise, nn.eveningStart, timezone);
+    const eEnd = parseClockOnDate(sunrise, nn.eveningEnd, timezone);
+    if (eStart && eEnd) {
+      segments.push({
+        id: 'nalla-pm',
+        labelTa: 'நல்ல நேரம்',
+        labelTaLines: ['நல்ல', 'நேரம்'],
+        labelEn: 'Nalla',
+        startAt: eStart,
+        endAt: eEnd,
+        colorClass: 'bg-[#EAB308] text-slate-950',
+      });
+    }
+  }
+
+  return segments;
+}
+
 export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   lang,
   timezone,
@@ -85,6 +204,7 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   sunrise,
   sunset,
   nextSunrise,
+  weekdayIndex,
   panchapakshiSlots,
   horaSlots,
   gowriSlots,
@@ -97,6 +217,13 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   const sunsetMs = sunset.getTime();
   const endMs = nextSunrise.getTime();
   const totalMs = endMs - startMs;
+  const resolvedWeekday = weekdayIndex ?? sunrise.getDay();
+  const dailySegments = buildDailyTimelineSegments(
+    sunrise,
+    sunset,
+    resolvedWeekday,
+    timezone,
+  );
 
   if (totalMs <= 0) return null;
 
@@ -226,6 +353,39 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                       title={`${slot.nameTa} (${formatTimeInZone(slot.startAt, timezone, lang, false)} - ${formatTimeInZone(slot.endAt, timezone, lang, false)})`}
                     >
                       {slot.nameTa}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ROW 4: தினசரி (Daily Kalams & Nalla Neram) */}
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-[11px] font-semibold text-amber-300">
+                {lang === 'ta' ? 'தினசரி' : 'Daily'}
+              </span>
+              <div className="relative flex h-8 flex-1 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+                {dailySegments.map((seg) => {
+                  const left = computeTimelinePercent(seg.startAt.getTime(), startMs, totalMs);
+                  const right = computeTimelinePercent(seg.endAt.getTime(), startMs, totalMs);
+                  const width = Math.max(0, right - left);
+                  if (width <= 0) return null;
+                  const startsBeforeSunrise = seg.startAt.getTime() < startMs;
+                  return (
+                    <div
+                      key={seg.id}
+                      style={{ left: `${left}%`, width: `${width}%` }}
+                      className={`absolute top-0 bottom-0 flex items-center justify-center overflow-hidden border-r border-slate-950/60 text-[9px] font-semibold px-0.5 ${seg.colorClass}`}
+                      title={`${lang === 'ta' ? seg.labelTa : seg.labelEn} (${formatTimeInZone(seg.startAt, timezone, lang, false)} - ${formatTimeInZone(seg.endAt, timezone, lang, false)})${startsBeforeSunrise ? ' *' : ''}`}
+                    >
+                      {lang === 'ta' ? (
+                        <span className="flex flex-col items-center justify-center text-[7px] leading-[1.05] text-center">
+                          <span>{seg.labelTaLines[0]}</span>
+                          <span>{seg.labelTaLines[1]}</span>
+                        </span>
+                      ) : (
+                        <span className="truncate">{seg.labelEn}</span>
+                      )}
                     </div>
                   );
                 })}

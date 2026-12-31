@@ -284,3 +284,133 @@ export async function calculateVallooruIntervals(params: {
 
   return slots;
 }
+
+export const ALL_BIRD_CODES: BirdCode[] = [
+  'vallooru',
+  'aanthai',
+  'kagam',
+  'kozhi',
+  'mayil',
+];
+
+export const ACTIVITY_STRENGTH: Record<ActivityCode, number> = {
+  arasu: 100,
+  oon: 80,
+  nadai: 60,
+  thuyil: 30,
+  saavu: 0,
+};
+
+export type AllBirdsSlotsMap = Record<BirdCode, PanchapakshiSlot[]>;
+
+export interface BirdCurrentActivity {
+  birdCode: BirdCode;
+  activity: ActivityCode | null;
+  strength: number | null;
+  slot: PanchapakshiSlot | null;
+}
+
+/**
+ * Fetches and calculates the 10 Panchapakshi intervals for all 5 birds in parallel
+ * using the existing `calculateVallooruIntervals` engine and Supabase source schedules.
+ */
+export async function calculateAllBirdsIntervals(params: {
+  sunrise: Date;
+  sunset: Date;
+  nextSunrise: Date;
+  weekdayIndex: number;
+  lunarPhase: LunarPhase;
+}): Promise<AllBirdsSlotsMap> {
+  const results = await Promise.all(
+    ALL_BIRD_CODES.map((birdCode) =>
+      calculateVallooruIntervals({ ...params, birdCode }),
+    ),
+  );
+  return {
+    vallooru: results[0],
+    aanthai: results[1],
+    kagam: results[2],
+    kozhi: results[3],
+    mayil: results[4],
+  };
+}
+
+/**
+ * Returns the active Panchapakshi activity and traditional strength percentage
+ * for all 5 birds at `nowMs`.
+ */
+export function getAllBirdsCurrentActivity(
+  allSlots: Partial<AllBirdsSlotsMap> | null | undefined,
+  nowMs: number,
+): BirdCurrentActivity[] {
+  return ALL_BIRD_CODES.map((birdCode) => {
+    const slots = allSlots?.[birdCode] ?? [];
+    const slot =
+      slots.find((s) => nowMs >= s.startAt.getTime() && nowMs < s.endAt.getTime()) ??
+      null;
+    return {
+      birdCode,
+      activity: slot?.activity ?? null,
+      strength: slot ? ACTIVITY_STRENGTH[slot.activity] : null,
+      slot,
+    };
+  });
+}
+
+export interface AllBirdsFullDayClassifications {
+  adhikaraDay: BirdCode[];
+  adhikaraNight: BirdCode[];
+  paduDay: BirdCode[];
+  paduNight: BirdCode[];
+}
+
+/**
+ * Identifies which of the 5 birds have Adhikara Pakshi (yellow FFF200)
+ * and Padupakshi (red FF2020) classifications for daytime (`part === 'day'`)
+ * and nighttime (`part === 'night'`) from `allBirdsSlots`.
+ * Strictly uses `slot.isAdhikaraPakshi` and `slot.isPadupakshi` from source schedules.
+ */
+export function getAllBirdsFullDayClassifications(
+  allSlots: Partial<AllBirdsSlotsMap> | null | undefined,
+): AllBirdsFullDayClassifications {
+  const adhikaraDay: BirdCode[] = [];
+  const adhikaraNight: BirdCode[] = [];
+  const paduDay: BirdCode[] = [];
+  const paduNight: BirdCode[] = [];
+
+  for (const birdCode of ALL_BIRD_CODES) {
+    const slots = allSlots?.[birdCode] ?? [];
+    const daySlot = slots.find((s) => s.part === 'day');
+    const nightSlot = slots.find((s) => s.part === 'night');
+    if (daySlot?.isAdhikaraPakshi) adhikaraDay.push(birdCode);
+    if (nightSlot?.isAdhikaraPakshi) adhikaraNight.push(birdCode);
+    if (daySlot?.isPadupakshi) paduDay.push(birdCode);
+    if (nightSlot?.isPadupakshi) paduNight.push(birdCode);
+  }
+
+  return { adhikaraDay, adhikaraNight, paduDay, paduNight };
+}
+
+export interface AllBirdsPeriodClassifications {
+  adhikaraBirds: BirdCode[];
+  padupakshiBirds: BirdCode[];
+}
+
+/**
+ * Identifies which of the 5 birds have Adhikara Pakshi (yellow FFF200)
+ * and Padupakshi (red FF2020) classifications during the active period.
+ * Strictly uses `slot.isAdhikaraPakshi` and `slot.isPadupakshi` from source schedules,
+ * never inferring from activity names.
+ */
+export function getAllBirdsPeriodClassifications(
+  allBirdsCurrent: BirdCurrentActivity[],
+): AllBirdsPeriodClassifications {
+  return {
+    adhikaraBirds: allBirdsCurrent
+      .filter((item) => item.slot?.isAdhikaraPakshi === true)
+      .map((item) => item.birdCode),
+    padupakshiBirds: allBirdsCurrent
+      .filter((item) => item.slot?.isPadupakshi === true)
+      .map((item) => item.birdCode),
+  };
+}

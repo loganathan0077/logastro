@@ -126,3 +126,36 @@ export function resolvePersonalBird(
   }
   return getBirdForAkshara(prefs.aksharaLetter, lunarPhase);
 }
+
+export interface PakshiRelationships {
+  friends: [BirdCode, BirdCode];
+  enemies: [BirdCode, BirdCode];
+}
+
+const PAKSHI_RELATIONSHIPS: Record<LunarPhase, Record<BirdCode, PakshiRelationships>> = {
+  valarpirai: {
+    vallooru: { friends: ['aanthai', 'kagam'], enemies: ['kozhi', 'mayil'] },
+    aanthai: { friends: ['vallooru', 'mayil'], enemies: ['kagam', 'kozhi'] },
+    kagam: { friends: ['vallooru', 'kozhi'], enemies: ['aanthai', 'mayil'] },
+    kozhi: { friends: ['kagam', 'mayil'], enemies: ['vallooru', 'aanthai'] },
+    mayil: { friends: ['aanthai', 'kozhi'], enemies: ['vallooru', 'kagam'] },
+  },
+  theipirai: {
+    vallooru: { friends: ['mayil', 'kagam'], enemies: ['aanthai', 'kozhi'] },
+    aanthai: { friends: ['kagam', 'kozhi'], enemies: ['vallooru', 'mayil'] },
+    kagam: { friends: ['vallooru', 'aanthai'], enemies: ['kozhi', 'mayil'] },
+    kozhi: { friends: ['aanthai', 'mayil'], enemies: ['vallooru', 'kagam'] },
+    mayil: { friends: ['vallooru', 'kozhi'], enemies: ['aanthai', 'kagam'] },
+  },
+};
+
+/**
+ * Returns the 2 friendly birds (நட்பு பட்சிகள்) and 2 enemy birds (பகை பட்சிகள்)
+ * for the given Personal Pakshi and lunar phase.
+ */
+export function getPakshiRelationships(
+  birdCode: BirdCode,
+  lunarPhase: LunarPhase,
+): PakshiRelationships {
+  return PAKSHI_RELATIONSHIPS[lunarPhase][birdCode];
+}

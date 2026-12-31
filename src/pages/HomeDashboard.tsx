@@ -16,13 +16,21 @@ import {
   type GowriSlot,
 } from '../services/gowriEngine';
 import { getCurrentHora } from '../services/horaEngine';
+import {
+  calculateAllBirdsIntervals,
+  getAllBirdsCurrentActivity,
+  getAllBirdsFullDayClassifications,
+  type AllBirdsSlotsMap,
+} from '../services/panchapakshiEngine';
 import { getDailyKalams } from '../services/tamilCalendarService';
-import { getNallaNeramSchedule } from '../services/nallaNeramService';
+import { calculateNallaNeram } from '../services/nallaNeramEngine';
 import { CombinedLiveTimeline } from '../components/CombinedLiveTimeline';
 import {
+  getPakshiRelationships,
   NAKSHATRA_LIST,
   type PersonalPakshiPrefs,
 } from '../services/personalPakshiService';
+import { getSarakaliForDate } from '../services/sarakaliService';
 
 interface HomeDashboardProps {
   lang: Language;
@@ -54,11 +62,55 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onNavigate,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
+  const [allBirdsSlots, setAllBirdsSlots] = useState<AllBirdsSlotsMap | null>(null);
+  const [allBirdsLoading, setAllBirdsLoading] = useState<boolean>(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!bundle?.solar.sunrise || !bundle?.solar.sunset || !bundle?.solar.nextSunrise) {
+      setAllBirdsSlots(null);
+      return;
+    }
+    let cancelled = false;
+    setAllBirdsLoading(true);
+    calculateAllBirdsIntervals({
+      sunrise: bundle.solar.sunrise,
+      sunset: bundle.solar.sunset,
+      nextSunrise: bundle.solar.nextSunrise,
+      weekdayIndex: bundle.weekdayIndex,
+      lunarPhase,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setAllBirdsSlots(res);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load all-birds Panchapakshi status:', err);
+        if (!cancelled) {
+          setAllBirdsSlots(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAllBirdsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    bundle?.solar.sunrise?.getTime(),
+    bundle?.solar.sunset?.getTime(),
+    bundle?.solar.nextSunrise?.getTime(),
+    bundle?.weekdayIndex,
+    lunarPhase,
+  ]);
 
   const tz = bundle?.location.timezone ?? 'Asia/Kolkata';
   const weekday = WEEKDAY_LABELS[now.getDay()];
@@ -77,6 +129,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   });
 
   const nowMs = now.getTime();
+  const allBirdsCurrent = getAllBirdsCurrentActivity(allBirdsSlots, nowMs);
+  const { adhikaraDay, adhikaraNight, paduDay, paduNight } =
+    getAllBirdsFullDayClassifications(allBirdsSlots);
+
+  const formatBirdList = (birds: BirdCode[]) =>
+    birds.length > 0
+      ? birds.map((b) => (lang === 'ta' ? BIRD_LABELS[b].ta : BIRD_LABELS[b].en)).join(', ')
+      : lang === 'ta'
+        ? 'இல்லை'
+        : 'None';
   const currentPakshi = bundle?.panchapakshiSlots.find(
     (s) => nowMs >= s.startAt.getTime() && nowMs < s.endAt.getTime(),
   );
@@ -94,7 +156,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     tz,
     lang,
   );
-  const nallaNeram = getNallaNeramSchedule(bundle?.weekdayIndex ?? now.getDay());
+  const nallaNeram = calculateNallaNeram(bundle?.weekdayIndex ?? now.getDay());
+  const relationships = getPakshiRelationships(personalBird, lunarPhase);
+  const sarakali = getSarakaliForDate(bundle?.solar.sunrise ?? now, lunarPhase);
 
   return (
     <div className="space-y-4">
@@ -163,6 +227,27 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 {formatTimeInZone(bundle?.solar.sunset ?? null, tz, lang)}
               </p>
             </div>
+          </div>
+        </div>
+
+        {/* Sarakali (சரகலை) Traditional Indication */}
+        <div
+          className="mt-2 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs"
+          title={lang === 'ta' ? sarakali.descriptionTa : sarakali.descriptionEn}
+        >
+          <span className="font-semibold text-amber-300">
+            {lang === 'ta' ? 'சரகலை' : 'Sarakali'}
+          </span>
+          <div className="text-right">
+            <p className="font-semibold text-amber-100">
+              <span aria-hidden="true" className="mr-1">
+                {sarakali.symbol}
+              </span>
+              {lang === 'ta' ? sarakali.nameTa : sarakali.nameEn}
+            </p>
+            <p className="text-[10px] text-slate-400">
+              {lang === 'ta' ? sarakali.nostrilTa : sarakali.nostrilEn}
+            </p>
           </div>
         </div>
       </motion.section>
@@ -251,26 +336,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
         )}
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-300">
-            <ShieldAlert
-              className={`h-4 w-4 ${currentPakshi?.isPadupakshi ? 'text-rose-400' : 'text-emerald-400'}`}
-            />
-            <span>{lang === 'ta' ? 'படுபட்சி நிலை' : 'Padupakshi Status'}</span>
-          </div>
-          <span
-            className={`font-semibold ${currentPakshi?.isPadupakshi ? 'text-rose-400' : 'text-emerald-400'}`}
-          >
-            {currentPakshi?.isPadupakshi
-              ? lang === 'ta'
-                ? 'ஆம் (தவிர்க்கவும்)'
-                : 'Active (Avoid)'
-              : lang === 'ta'
-                ? 'இல்லை'
-                : 'Clear'}
-          </span>
-        </div>
-
         {/* Daily Timings Section (Inside Main Card) */}
         <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -299,20 +364,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <p className="text-[10px] text-green-300">
                 {lang === 'ta' ? 'நல்ல நேரம்' : 'Nalla Neram'}
               </p>
-              {nallaNeram.verification_status === 'verified' ? (
-                <>
-                  <p className="mt-0.5 font-mono text-[10px] font-semibold text-green-200">
-                    {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morning_start} –{' '}
-                    {nallaNeram.morning_end}
-                  </p>
-                  <p className="font-mono text-[10px] font-semibold text-green-200">
-                    {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.evening_start} –{' '}
-                    {nallaNeram.evening_end}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-0.5 font-mono text-[10px] font-semibold text-green-200/75">
-                  {lang === 'ta' ? 'தகவல் கிடைக்கவில்லை' : 'Not available'}
+              <p className="mt-0.5 font-mono text-[10px] font-semibold text-green-200">
+                {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morningStart} –{' '}
+                {nallaNeram.morningEnd}
+              </p>
+              {nallaNeram.eveningStart && nallaNeram.eveningEnd && (
+                <p className="font-mono text-[10px] font-semibold text-green-200">
+                  {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.eveningStart} –{' '}
+                  {nallaNeram.eveningEnd}
                 </p>
               )}
             </div>
@@ -365,6 +424,179 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
         </div>
       </motion.section>
+
+      {/* Five-Bird Pancha Pakshi Current Activity Card */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-3.5 shadow-lg"
+      >
+        <div className="mb-2.5 flex items-center justify-between">
+          <div>
+            <h2 className="text-xs font-bold tracking-wide text-amber-400">
+              {lang === 'ta'
+                ? 'பஞ்சபட்சி தற்போதைய நிலை'
+                : 'Pancha Pakshi Current Status'}
+            </h2>
+            {lang === 'ta' && (
+              <p className="text-[10px] text-slate-400">Pancha Pakshi Current Status</p>
+            )}
+          </div>
+          {allBirdsLoading && (
+            <span className="text-[10px] text-slate-400">
+              {lang === 'ta' ? 'ஏற்றுகிறது...' : 'Loading...'}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-5 gap-1.5">
+          {allBirdsCurrent.map((item) => {
+            const isPersonal = item.birdCode === personalBird;
+            const isArasu = item.activity === 'arasu';
+            const isSaavu = item.activity === 'saavu';
+            const strengthColor = isArasu
+              ? 'text-green-400'
+              : isSaavu
+                ? 'text-red-400'
+                : item.strength === 80
+                  ? 'text-amber-300'
+                  : item.strength === 60
+                    ? 'text-sky-300'
+                    : 'text-slate-300';
+
+            return (
+              <div
+                key={item.birdCode}
+                className={`flex flex-col items-center justify-between rounded-xl border px-1 py-2 text-center transition-colors ${
+                  isPersonal
+                    ? 'border-amber-400/70 bg-amber-500/10 shadow-sm'
+                    : isArasu
+                      ? 'border-green-500/40 bg-green-950/25'
+                      : 'border-slate-800 bg-slate-950/60'
+                }`}
+              >
+                <span
+                  className={`text-[11px] font-semibold leading-tight ${
+                    isPersonal ? 'text-amber-300' : 'text-slate-200'
+                  }`}
+                >
+                  {lang === 'ta'
+                    ? BIRD_LABELS[item.birdCode].ta
+                    : BIRD_LABELS[item.birdCode].en}
+                </span>
+
+                <span
+                  className={`my-1 text-xs font-bold leading-tight ${
+                    isArasu
+                      ? 'text-green-300'
+                      : isSaavu
+                        ? 'text-red-300'
+                        : 'text-amber-400'
+                  }`}
+                >
+                  {item.activity
+                    ? lang === 'ta'
+                      ? ACTIVITY_LABELS[item.activity].ta
+                      : ACTIVITY_LABELS[item.activity].en
+                    : '--'}
+                </span>
+
+                <span className={`font-mono text-[11px] font-semibold ${strengthColor}`}>
+                  {item.strength !== null ? `${item.strength}%` : '--'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Full-Day Adhikara Pakshi & Padupakshi Status (Day & Night) */}
+        <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
+          <div className="rounded-lg border border-yellow-500/25 bg-yellow-500/5 px-2.5 py-2">
+            <p className="flex items-center gap-1.5 font-semibold text-yellow-200">
+              <span aria-hidden="true">🟡</span>
+              {lang === 'ta' ? 'அதிகார பட்சி' : 'Adhikara Pakshi'}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-300">
+              {lang === 'ta' ? 'பகல்:' : 'Day:'}{' '}
+              <span className="font-semibold text-yellow-300">
+                {formatBirdList(adhikaraDay)}
+              </span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-300">
+              {lang === 'ta' ? 'இரவு:' : 'Night:'}{' '}
+              <span className="font-semibold text-yellow-300">
+                {formatBirdList(adhikaraNight)}
+              </span>
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-red-500/25 bg-red-500/5 px-2.5 py-2">
+            <p className="flex items-center gap-1.5 font-semibold text-red-200">
+              <span aria-hidden="true">🔴</span>
+              {lang === 'ta' ? 'படுபட்சி' : 'Padupakshi'}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-300">
+              {lang === 'ta' ? 'பகல்:' : 'Day:'}{' '}
+              <span className="font-semibold text-red-300">
+                {formatBirdList(paduDay)}
+              </span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-300">
+              {lang === 'ta' ? 'இரவு:' : 'Night:'}{' '}
+              <span className="font-semibold text-red-300">
+                {formatBirdList(paduNight)}
+              </span>
+            </p>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* Compact Pakshi Relationships Card */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-3.5 shadow-lg"
+      >
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="text-xs font-bold tracking-wide text-amber-400">
+            {lang === 'ta' ? 'பட்சி உறவுகள்' : 'Pakshi Relationships'}
+          </h2>
+          <span className="text-[10px] text-slate-400">
+            {lang === 'ta'
+              ? `${BIRD_LABELS[personalBird].ta} • ${LUNAR_PHASE_LABELS[lunarPhase].ta}`
+              : `${BIRD_LABELS[personalBird].en} • ${LUNAR_PHASE_LABELS[lunarPhase].en}`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl border border-green-500/25 bg-green-950/20 px-3 py-2">
+            <p className="text-[11px] font-bold text-green-400">
+              {lang === 'ta' ? 'நட்பு பட்சிகள்' : 'Friendly Birds'}
+            </p>
+            <div className="mt-1.5 space-y-0.5">
+              {relationships.friends.map((b) => (
+                <p key={b} className="text-xs font-semibold text-green-200">
+                  {lang === 'ta' ? BIRD_LABELS[b].ta : BIRD_LABELS[b].en}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-red-500/25 bg-red-950/20 px-3 py-2">
+            <p className="text-[11px] font-bold text-red-400">
+              {lang === 'ta' ? 'பகை பட்சிகள்' : 'Enemy Birds'}
+            </p>
+            <div className="mt-1.5 space-y-0.5">
+              {relationships.enemies.map((b) => (
+                <p key={b} className="text-xs font-semibold text-red-200">
+                  {lang === 'ta' ? BIRD_LABELS[b].ta : BIRD_LABELS[b].en}
+                </p>
+              ))}
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
       {/* Combined Live Timeline (Pakshi, Hora, Gowri) */}
       <CombinedLiveTimeline
         lang={lang}
@@ -373,6 +605,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         sunrise={bundle?.solar.sunrise ?? null}
         sunset={bundle?.solar.sunset ?? null}
         nextSunrise={bundle?.solar.nextSunrise ?? null}
+        weekdayIndex={bundle?.weekdayIndex ?? now.getDay()}
         panchapakshiSlots={bundle?.panchapakshiSlots ?? []}
         horaSlots={bundle?.horaSlots ?? []}
         gowriSlots={gowriSlots}

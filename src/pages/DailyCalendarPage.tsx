@@ -13,7 +13,7 @@ import { getGowriBadgeStyle, type GowriSlot } from '../services/gowriEngine';
 import { formatTimeInZone } from '../services/solarService';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
 import { getDailyKalams, getTamilDate } from '../services/tamilCalendarService';
-import { getNallaNeramSchedule } from '../services/nallaNeramService';
+import { calculateNallaNeram } from '../services/nallaNeramEngine';
 import {
   EVENT_CATEGORY_META,
   getBuiltInEventsForDate,
@@ -59,7 +59,7 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
     tz,
     lang,
   );
-  const nallaNeram = getNallaNeramSchedule(weekdayIdx);
+  const nallaNeram = calculateNallaNeram(weekdayIdx);
   const dayPadupakshi = (bundle?.panchapakshiSlots ?? []).some(
     (s) => s.part === 'day' && s.isPadupakshi,
   );
@@ -142,20 +142,14 @@ export const DailyCalendarPage: React.FC<DailyCalendarPageProps> = ({
         <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
           <div className="rounded-lg border border-green-500/25 bg-green-950/20 p-2">
             <p className="text-green-300">{lang === 'ta' ? 'நல்ல நேரம்' : 'Nalla Neram'}</p>
-            {nallaNeram.verification_status === 'verified' ? (
-              <>
-                <p className="font-mono text-[10px] text-green-200">
-                  {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morning_start} –{' '}
-                  {nallaNeram.morning_end}
-                </p>
-                <p className="font-mono text-[10px] text-green-200">
-                  {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.evening_start} –{' '}
-                  {nallaNeram.evening_end}
-                </p>
-              </>
-            ) : (
-              <p className="font-mono text-[10px] text-green-200/75">
-                {lang === 'ta' ? 'தகவல் கிடைக்கவில்லை' : 'Not available'}
+            <p className="font-mono text-[10px] text-green-200">
+              {lang === 'ta' ? 'காலை:' : 'AM:'} {nallaNeram.morningStart} –{' '}
+              {nallaNeram.morningEnd}
+            </p>
+            {nallaNeram.eveningStart && nallaNeram.eveningEnd && (
+              <p className="font-mono text-[10px] text-green-200">
+                {lang === 'ta' ? 'மாலை:' : 'PM:'} {nallaNeram.eveningStart} –{' '}
+                {nallaNeram.eveningEnd}
               </p>
             )}
           </div>

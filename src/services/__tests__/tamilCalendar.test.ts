@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAMIL_MONTHS, getTamilDate } from '../tamilCalendarService';
-import { getNallaNeramSchedule } from '../nallaNeramService';
+import { calculateNallaNeram } from '../nallaNeramEngine';
 
 describe('Tamil Calendar Service', () => {
   it('supports all 12 Tamil months across the year', () => {
@@ -36,13 +36,29 @@ describe('Tamil Calendar Service', () => {
     expect(leapFeb29.tamilDay).toBeGreaterThan(10);
   });
 
-  it('returns verified Nalla Neram for Wednesday and unverified for other weekdays', () => {
-    const wed = getNallaNeramSchedule(3);
-    expect(wed.verification_status).toBe('verified');
-    expect(wed.morning_start).toBe('09:15 AM');
-    expect(wed.evening_start).toBe('04:45 PM');
-    for (const w of [0, 1, 2, 4, 5, 6]) {
-      expect(getNallaNeramSchedule(w).verification_status).toBe('unverified');
+  it('calculates traditional Tamil Nalla Neram for all 7 weekdays and matches approved schedule', () => {
+    const sun = calculateNallaNeram(0);
+    expect(sun.morningStart).toBe('07:45 AM');
+    expect(sun.morningEnd).toBe('08:45 AM');
+    expect(sun.eveningStart).toBe('03:15 PM');
+    expect(sun.eveningEnd).toBe('04:15 PM');
+
+    const wed = calculateNallaNeram(3);
+    expect(wed.morningStart).toBe('09:15 AM');
+    expect(wed.morningEnd).toBe('10:15 AM');
+    expect(wed.eveningStart).toBe('04:45 PM');
+    expect(wed.eveningEnd).toBe('05:45 PM');
+
+    const thu = calculateNallaNeram(4);
+    expect(thu.morningStart).toBe('10:45 AM');
+    expect(thu.morningEnd).toBe('11:45 AM');
+    expect(thu.eveningStart).toBe('12:15 PM');
+    expect(thu.eveningEnd).toBe('01:15 PM');
+
+    for (let w = 0; w < 7; w++) {
+      const nn = calculateNallaNeram(w);
+      expect(nn.morningStart).toContain('AM');
+      expect(nn.eveningStart).toContain('PM');
     }
   });
 });

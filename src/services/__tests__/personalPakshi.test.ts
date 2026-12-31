@@ -5,6 +5,7 @@ import {
   NAKSHATRA_LIST,
   getBirdForAkshara,
   getBirdForNakshatra,
+  getPakshiRelationships,
   resolvePersonalBird,
 } from '../personalPakshiService';
 
@@ -72,5 +73,25 @@ describe('Personal Pakshi Selection (Nakshatra & Akshara Pakshi)', () => {
     expect(resolvePersonalBird(prefs, 'valarpirai')).toBe('vallooru');
     expect(resolvePersonalBird(prefs, 'theipirai')).toBe('kozhi');
     expect(prefs.aksharaLetter).toBe('அ');
+  });
+
+  it('returns 2 friendly and 2 enemy birds for all 5 Personal Pakshi options under both lunar phases', () => {
+    const birds = ['vallooru', 'aanthai', 'kagam', 'kozhi', 'mayil'] as const;
+    const phases = ['valarpirai', 'theipirai'] as const;
+
+    // Verify documented example: வல்லூறு + தேய்பிறை
+    const example = getPakshiRelationships('vallooru', 'theipirai');
+    expect(example.friends).toEqual(['mayil', 'kagam']);
+    expect(example.enemies).toEqual(['aanthai', 'kozhi']);
+
+    for (const phase of phases) {
+      for (const bird of birds) {
+        const rel = getPakshiRelationships(bird, phase);
+        expect(rel.friends).toHaveLength(2);
+        expect(rel.enemies).toHaveLength(2);
+        const all = new Set([bird, ...rel.friends, ...rel.enemies]);
+        expect(all.size).toBe(5);
+      }
+    }
   });
 });
