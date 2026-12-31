@@ -3,6 +3,7 @@ import {
   ACTIVITY_STRENGTH,
   ALL_BIRD_CODES,
   calculateAllBirdsIntervals,
+  classifyPadupakshiRaw,
   getAllBirdsCurrentActivity,
   getAllBirdsFullDayClassifications,
   getAllBirdsPeriodClassifications,
@@ -116,5 +117,13 @@ describe('All-Birds Pancha Pakshi Current Activity', () => {
     expect(fullDay.adhikaraNight).toEqual(['kagam']);
     expect(fullDay.paduDay).toEqual([]);
     expect(fullDay.paduNight).toEqual([]);
+  });
+
+  it('classifies padupakshi_raw states (ஆம் -> padupakshi, இல்லை -> adhikara, சரிபார்க்கப்படவில்லை/null -> unverified)', () => {
+    expect(classifyPadupakshiRaw('ஆம்')).toBe('padupakshi');
+    expect(classifyPadupakshiRaw('இல்லை')).toBe('adhikara');
+    expect(classifyPadupakshiRaw('சரிபார்க்கப்படவில்லை')).toBe('unverified');
+    expect(classifyPadupakshiRaw(null)).toBe('unverified');
+    expect(classifyPadupakshiRaw(undefined)).toBe('unverified');
   });
 });

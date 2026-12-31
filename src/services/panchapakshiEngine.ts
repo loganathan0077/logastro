@@ -131,6 +131,21 @@ export function isRedFillHex(hex?: string | null): boolean {
   return norm === 'FF2020' || norm === 'FFFF2020';
 }
 
+export type SourceClassification = 'padupakshi' | 'adhikara' | 'unverified';
+
+/**
+ * Authoritative classification from `pp_source_schedules.padupakshi_raw`.
+ * Completely ignores `fill_hex`, `colour_note_ta`, and `activity_ta`.
+ */
+export function classifyPadupakshiRaw(
+  raw: string | null | undefined,
+): SourceClassification {
+  const trimmed = raw?.trim();
+  if (trimmed === 'ஆம்') return 'padupakshi';
+  if (trimmed === 'இல்லை') return 'adhikara';
+  return 'unverified';
+}
+
 function resolveFinalStatus(
   activity: ActivityCode,
   isPadupakshi: boolean,
@@ -222,21 +237,10 @@ export async function calculateVallooruIntervals(params: {
     dayActivities = dayRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
     nightActivities = nightRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
 
-    const dayRule = rulesData?.find((r) => r.part === 'day');
-    const nightRule = rulesData?.find((r) => r.part === 'night');
-
-    paduDay =
-      Boolean(dayRule?.is_padupakshi) ||
-      dayRows.some((r) => r.padupakshi_raw === 'ஆம்' || isRedFillHex(r.fill_hex));
-    paduNight =
-      Boolean(nightRule?.is_padupakshi) ||
-      nightRows.some((r) => r.padupakshi_raw === 'ஆம்' || isRedFillHex(r.fill_hex));
-    adhikaraDay =
-      dayRows.some((r) => isYellowFillHex(r.fill_hex)) ||
-      Boolean(dayRule?.is_adhikara_pakshi);
-    adhikaraNight =
-      nightRows.some((r) => isYellowFillHex(r.fill_hex)) ||
-      Boolean(nightRule?.is_adhikara_pakshi);
+    paduDay = dayRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'padupakshi');
+    paduNight = nightRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'padupakshi');
+    adhikaraDay = dayRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'adhikara');
+    adhikaraNight = nightRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'adhikara');
   } else {
     dayActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].day;
     nightActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].night;
