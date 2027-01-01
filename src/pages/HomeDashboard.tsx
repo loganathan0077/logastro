@@ -45,6 +45,8 @@ interface HomeDashboardProps {
   gowriError: string | null;
   onToggleLunarPhase: (lp: LunarPhase) => void;
   onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora' | 'gowri') => void;
+  hideNextChanges?: boolean;
+  neramKuriMode?: boolean;
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -60,8 +62,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   gowriError,
   onToggleLunarPhase,
   onNavigate,
+  hideNextChanges = false,
+  neramKuriMode = false,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
+  const [inspectedMs, setInspectedMs] = useState<number | null>(null);
   const [allBirdsSlots, setAllBirdsSlots] = useState<AllBirdsSlotsMap | null>(null);
   const [allBirdsLoading, setAllBirdsLoading] = useState<boolean>(false);
 
@@ -113,8 +118,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   ]);
 
   const tz = bundle?.location.timezone ?? 'Asia/Kolkata';
-  const weekday = WEEKDAY_LABELS[now.getDay()];
-  const formattedDate = now.toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+  const refDate =
+    neramKuriMode && bundle?.solar.sunrise
+      ? bundle.solar.sunrise
+      : now;
+  const weekday = WEEKDAY_LABELS[refDate.getDay()];
+  const formattedDate = refDate.toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -128,7 +137,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     timeZone: tz,
   });
 
-  const nowMs = now.getTime();
+  const nowMs =
+    neramKuriMode && inspectedMs !== null
+      ? inspectedMs
+      : neramKuriMode && bundle?.solar.sunrise
+        ? bundle.solar.sunrise.getTime()
+        : now.getTime();
   const allBirdsCurrent = getAllBirdsCurrentActivity(allBirdsSlots, nowMs);
   const { adhikaraDay, adhikaraNight, paduDay, paduNight } =
     getAllBirdsFullDayClassifications(allBirdsSlots);
@@ -159,6 +173,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const nallaNeram = calculateNallaNeram(bundle?.weekdayIndex ?? now.getDay());
   const relationships = getPakshiRelationships(personalBird, lunarPhase);
   const sarakali = getSarakaliForDate(bundle?.solar.sunrise ?? now, lunarPhase);
+  const tomorrowAstroDate =
+    bundle?.solar.nextSunrise ??
+    new Date((bundle?.solar.sunrise ?? now).getTime() + 86400000);
+  const tomorrowSarakali = getSarakaliForDate(tomorrowAstroDate, lunarPhase);
 
   return (
     <div className="space-y-4">
@@ -174,9 +192,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <MapPin className="h-3.5 w-3.5" />
               <span>{lang === 'ta' ? bundle?.location.name_ta : bundle?.location.name}</span>
             </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-white tabular-nums">
-              {formattedTime}
-            </p>
+            {!neramKuriMode && (
+              <p className="mt-1 text-2xl font-bold tracking-tight text-white tabular-nums">
+                {formattedTime}
+              </p>
+            )}
             <p className="text-xs text-slate-400">
               {formattedDate} • {lang === 'ta' ? weekday.ta : weekday.en}
             </p>
@@ -232,22 +252,38 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {/* Sarakali (சரகலை) Traditional Indication */}
         <div
-          className="mt-2 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs"
+          className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs"
           title={lang === 'ta' ? sarakali.descriptionTa : sarakali.descriptionEn}
         >
-          <span className="font-semibold text-amber-300">
-            {lang === 'ta' ? 'சரகலை' : 'Sarakali'}
-          </span>
-          <div className="text-right">
-            <p className="font-semibold text-amber-100">
-              <span aria-hidden="true" className="mr-1">
-                {sarakali.symbol}
-              </span>
-              {lang === 'ta' ? sarakali.nameTa : sarakali.nameEn}
-            </p>
-            <p className="text-[10px] text-slate-400">
-              {lang === 'ta' ? sarakali.nostrilTa : sarakali.nostrilEn}
-            </p>
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-amber-300">
+              {lang === 'ta' ? 'சரகலை' : 'Sarakali'}
+            </span>
+            <div className="text-right">
+              <p className="font-semibold text-amber-100">
+                <span aria-hidden="true" className="mr-1">
+                  {sarakali.symbol}
+                </span>
+                {lang === 'ta' ? sarakali.nameTa : sarakali.nameEn}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {lang === 'ta' ? sarakali.nostrilTa : sarakali.nostrilEn}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-1.5 flex items-center justify-between border-t border-amber-500/15 pt-1.5">
+            <span className="text-[11px] font-medium text-amber-300/90">
+              நாளைய சரகலை
+            </span>
+            <div className="text-right">
+              <p className="text-[11px] font-semibold text-amber-100">
+                {tomorrowSarakali.nameTa}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {tomorrowSarakali.nostrilTa}
+              </p>
+            </div>
           </div>
         </div>
       </motion.section>
@@ -261,9 +297,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       >
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-              {lang === 'ta' ? 'தற்போதைய நிலை' : 'CURRENT STATUS'}
-            </span>
+            {!neramKuriMode && (
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                {lang === 'ta' ? 'தற்போதைய நிலை' : 'CURRENT STATUS'}
+              </span>
+            )}
             <p className="text-[11px] text-slate-400">
               {pakshiPrefs.method === 'nakshatra'
                 ? (() => {
@@ -297,7 +335,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           {/* Column 2: Hora */}
           <div className="p-2.5">
             <p className="text-[10px] text-slate-400">
-              {lang === 'ta' ? 'தற்போதைய ஹோரை' : 'Current Hora'}
+              {neramKuriMode
+                ? lang === 'ta'
+                  ? 'ஹோரை'
+                  : 'Hora'
+                : lang === 'ta'
+                  ? 'தற்போதைய ஹோரை'
+                  : 'Current Hora'}
             </p>
             <p className="mt-1 text-sm font-bold text-slate-100">
               {currentHora
@@ -314,7 +358,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             className="cursor-pointer p-2.5 hover:bg-slate-800/40 transition-colors"
           >
             <p className="text-[10px] text-slate-400">
-              {lang === 'ta' ? 'தற்போதைய கௌரி' : 'Current Gowri'}
+              {neramKuriMode
+                ? lang === 'ta'
+                  ? 'கௌரி'
+                  : 'Gowri'
+                : lang === 'ta'
+                  ? 'தற்போதைய கௌரி'
+                  : 'Current Gowri'}
             </p>
             <p className="mt-1 text-sm font-bold text-emerald-300">
               {currentGowri
@@ -379,50 +429,52 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
 
         {/* Next Changes Section */}
-        <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            {lang === 'ta' ? 'அடுத்த மாற்றங்கள்' : 'Next Changes'}
-          </p>
+        {!hideNextChanges && (
+          <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              {lang === 'ta' ? 'அடுத்த மாற்றங்கள்' : 'Next Changes'}
+            </p>
 
-          <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
-            <div className="flex items-center gap-2 text-amber-200">
-              <Clock className="h-3.5 w-3.5 text-amber-400" />
-              <span>{lang === 'ta' ? 'அடுத்த மாற்றம்' : 'Next Pakshi'}</span>
+            <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-200">
+                <Clock className="h-3.5 w-3.5 text-amber-400" />
+                <span>{lang === 'ta' ? 'அடுத்த மாற்றம்' : 'Next Pakshi'}</span>
+              </div>
+              <span className="font-semibold text-amber-300">
+                {nextPakshi
+                  ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
+                  : '--:--'}
+              </span>
             </div>
-            <span className="font-semibold text-amber-300">
-              {nextPakshi
-                ? `${lang === 'ta' ? ACTIVITY_LABELS[nextPakshi.activity].ta : ACTIVITY_LABELS[nextPakshi.activity].en} @ ${formatTimeInZone(nextPakshi.startAt, tz, lang)}`
-                : '--:--'}
-            </span>
-          </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
-            <div className="flex items-center gap-2 text-amber-200">
-              <Clock className="h-3.5 w-3.5 text-amber-400" />
-              <span>{lang === 'ta' ? 'அடுத்த ஹோரை' : 'Next Hora'}</span>
+            <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-200">
+                <Clock className="h-3.5 w-3.5 text-amber-400" />
+                <span>{lang === 'ta' ? 'அடுத்த ஹோரை' : 'Next Hora'}</span>
+              </div>
+              <span className="font-semibold text-amber-300">
+                {nextHora
+                  ? `${lang === 'ta' ? PLANET_LABELS[nextHora.planet].ta : PLANET_LABELS[nextHora.planet].en} @ ${formatTimeInZone(nextHora.startAt, tz, lang)}`
+                  : '--:--'}
+              </span>
             </div>
-            <span className="font-semibold text-amber-300">
-              {nextHora
-                ? `${lang === 'ta' ? PLANET_LABELS[nextHora.planet].ta : PLANET_LABELS[nextHora.planet].en} @ ${formatTimeInZone(nextHora.startAt, tz, lang)}`
-                : '--:--'}
-            </span>
-          </div>
 
-          <div
-            onClick={() => onNavigate('gowri')}
-            className="cursor-pointer flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs hover:bg-amber-500/10"
-          >
-            <div className="flex items-center gap-2 text-amber-200">
-              <Clock className="h-3.5 w-3.5 text-amber-400" />
-              <span>{lang === 'ta' ? 'அடுத்த கௌரி' : 'Next Gowri'}</span>
+            <div
+              onClick={() => onNavigate('gowri')}
+              className="cursor-pointer flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs hover:bg-amber-500/10"
+            >
+              <div className="flex items-center gap-2 text-amber-200">
+                <Clock className="h-3.5 w-3.5 text-amber-400" />
+                <span>{lang === 'ta' ? 'அடுத்த கௌரி' : 'Next Gowri'}</span>
+              </div>
+              <span className="font-semibold text-amber-300">
+                {nextGowri
+                  ? `${lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn} @ ${formatTimeInZone(nextGowri.startAt, tz, lang)}`
+                  : '--:--'}
+              </span>
             </div>
-            <span className="font-semibold text-amber-300">
-              {nextGowri
-                ? `${lang === 'ta' ? nextGowri.nameTa : nextGowri.nameEn} @ ${formatTimeInZone(nextGowri.startAt, tz, lang)}`
-                : '--:--'}
-            </span>
           </div>
-        </div>
+        )}
       </motion.section>
 
       {/* Five-Bird Pancha Pakshi Current Activity Card */}
@@ -434,9 +486,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="mb-2.5 flex items-center justify-between">
           <div>
             <h2 className="text-xs font-bold tracking-wide text-amber-400">
-              {lang === 'ta'
-                ? 'பஞ்சபட்சி தற்போதைய நிலை'
-                : 'Pancha Pakshi Current Status'}
+              {neramKuriMode
+                ? lang === 'ta'
+                  ? 'பஞ்சபட்சி அப்போதைய நிலை'
+                  : 'Pancha Pakshi Status (Selected Time)'
+                : lang === 'ta'
+                  ? 'பஞ்சபட்சி தற்போதைய நிலை'
+                  : 'Pancha Pakshi Current Status'}
             </h2>
             {lang === 'ta' && (
               <p className="text-[10px] text-slate-400">Pancha Pakshi Current Status</p>
@@ -502,7 +558,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </span>
 
                 <span className={`font-mono text-[11px] font-semibold ${strengthColor}`}>
-                  {item.strength !== null ? `${item.strength}%` : '--'}
+                  {neramKuriMode && item.activity
+                    ? item.activity === 'arasu'
+                      ? 'மிகச் சிறந்தது'
+                      : item.activity === 'oon'
+                        ? 'நல்லது'
+                        : item.activity === 'nadai'
+                          ? 'சுபம்'
+                          : item.activity === 'thuyil'
+                            ? 'மிதமானது'
+                            : 'தவிர்க்கவும்'
+                    : item.strength !== null
+                      ? `${item.strength}%`
+                      : '--'}
                 </span>
               </div>
             );
@@ -609,6 +677,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         panchapakshiSlots={bundle?.panchapakshiSlots ?? []}
         horaSlots={bundle?.horaSlots ?? []}
         gowriSlots={gowriSlots}
+        onInspectTimeChange={setInspectedMs}
       />
     </div>
   );

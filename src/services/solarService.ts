@@ -96,6 +96,28 @@ export function getLocalDateString(date: Date, timezone: string): string {
 }
 
 /**
+ * Returns the active astrological calendar date (YYYY-MM-DD) for `now`
+ * at the given location. In Tamil Panchangam / Jyotisha, a day runs from
+ * sunrise to the next day's sunrise; therefore, between 00:00 AM and
+ * today's sunrise, the active astrological day is yesterday.
+ */
+export function getAstrologicalDateString(
+  now: Date,
+  latitude: number,
+  longitude: number,
+  timezone: string,
+): string {
+  const todayStr = getLocalDateString(now, timezone);
+  const todaySolar = calculateSolarTimes(todayStr, latitude, longitude);
+  if (todaySolar.sunrise && now.getTime() < todaySolar.sunrise.getTime()) {
+    const [y, m, d] = todayStr.split('-').map(Number);
+    const prev = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0));
+    return prev.toISOString().slice(0, 10);
+  }
+  return todayStr;
+}
+
+/**
  * Formats a Date in the specified IANA timezone.
  */
 export function formatTimeInZone(

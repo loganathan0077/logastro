@@ -23,6 +23,7 @@ interface CombinedLiveTimelineProps {
   panchapakshiSlots: PanchapakshiSlot[];
   horaSlots: HoraSlot[];
   gowriSlots: GowriSlot[];
+  onInspectTimeChange?: (ms: number | null) => void;
 }
 
 const PAKSHI_QUALITY_LABELS: Record<
@@ -220,6 +221,7 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
   panchapakshiSlots,
   horaSlots,
   gowriSlots,
+  onInspectTimeChange,
 }) => {
   const [inspectMs, setInspectMs] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -279,7 +281,9 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
     const rect = trackRef.current.getBoundingClientRect();
     if (rect.width <= 0) return;
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    setInspectMs(Math.round(startMs + ratio * totalMs));
+    const nextMs = Math.round(startMs + ratio * totalMs);
+    setInspectMs(nextMs);
+    onInspectTimeChange?.(nextMs);
   };
 
   return (
@@ -484,7 +488,10 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
           </p>
           <button
             type="button"
-            onClick={() => setInspectMs(null)}
+            onClick={() => {
+              setInspectMs(null);
+              onInspectTimeChange?.(null);
+            }}
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
           >
             {lang === 'ta' ? 'தற்போதைய நேரம்' : 'Current Time'}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Clock, Compass, Menu, Settings, Sparkles, X } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { HomeDashboard } from './pages/HomeDashboard';
 import { DailyCalendarPage } from './pages/DailyCalendarPage';
+import { NeramKuriPage } from './pages/NeramKuriPage';
 import { PanchapakshiPage } from './pages/PanchapakshiPage';
 import { HoraPage } from './pages/HoraPage';
 import { GowriPanchangamPage } from './pages/GowriPanchangamPage';
@@ -16,7 +19,10 @@ import {
   runDailyCalculation,
   type DailyCalculationBundle,
 } from './services/calculationOrchestrator';
-import { calculateSolarTimes, getLocalDateString } from './services/solarService';
+import {
+  calculateSolarTimes,
+  getAstrologicalDateString,
+} from './services/solarService';
 import { calculateAstronomicalLunarPhase } from './services/lunarPhaseService';
 import {
   loadPersonalPakshiPrefs,
@@ -29,12 +35,29 @@ import { calculateGowriSlots, type GowriSlot } from './services/gowriEngine';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (menuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [menuOpen]);
   const [lang, setLang] = useState<Language>('ta');
   const [location, setLocation] = useState<LocationConfig>(DEFAULT_COIMBATORE_LOCATION);
   const [lunarPhase, setLunarPhase] = useState<LunarPhase>('valarpirai');
   const [lunarSource, setLunarSource] = useState<'astronomical' | 'manual' | 'unavailable'>('astronomical');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    getLocalDateString(new Date(), DEFAULT_COIMBATORE_LOCATION.timezone),
+    getAstrologicalDateString(
+      new Date(),
+      DEFAULT_COIMBATORE_LOCATION.latitude,
+      DEFAULT_COIMBATORE_LOCATION.longitude,
+      DEFAULT_COIMBATORE_LOCATION.timezone,
+    ),
   );
   const [bundle, setBundle] = useState<DailyCalculationBundle | null>(null);
   const [pakshiPrefs, setPakshiPrefs] = useState<PersonalPakshiPrefs>(() =>
@@ -151,21 +174,135 @@ export function App() {
                 : `${BIRD_LABELS[personalBird].en.split(' ')[0]} • ${location.name}`}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setLang((prev) => (prev === 'ta' ? 'en' : 'ta'))}
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
-          >
-            {lang === 'ta' ? 'EN' : 'தமிழ்'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === 'ta' ? 'en' : 'ta'))}
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+            >
+              {lang === 'ta' ? 'EN' : 'தமிழ்'}
+            </button>
+            <button
+              type="button"
+              aria-label={lang === 'ta' ? 'பட்டியல்' : 'Menu'}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-300 hover:bg-amber-500/20"
+            >
+              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
+
+      {/* Slide-Out Side Drawer */}
+      <AnimatePresence>
+        {menuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMenuOpen(false)}
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              aria-label={lang === 'ta' ? 'பட்டியல்' : 'Navigation Menu'}
+              className="fixed top-0 right-0 bottom-0 z-50 flex w-72 max-w-[82vw] flex-col rounded-l-2xl border-l border-amber-500/25 bg-[#0B1124] shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-amber-500/15 px-5 py-4">
+                <div>
+                  <p className="text-sm font-bold text-amber-300">
+                    {lang === 'ta' ? 'காலச்சக்கரம்' : 'KAALA CHAKRAM'}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {lang === 'ta' ? 'கூடுதல் பகுதிகள்' : 'More Sections'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={lang === 'ta' ? 'மூடு' : 'Close'}
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-300 hover:bg-amber-500/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 divide-y divide-slate-800/70 overflow-y-auto px-3 py-2">
+                {(
+                  [
+                    { id: 'panchapakshi', ta: 'பட்சி', en: 'Pakshi', icon: Compass },
+                    { id: 'hora', ta: 'ஹோரை', en: 'Hora', icon: Clock },
+                    { id: 'gowri', ta: 'கௌரி', en: 'Gowri', icon: Sparkles },
+                    { id: 'settings', ta: 'அமைப்புகள்', en: 'Settings', icon: Settings },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-sm font-semibold transition-colors ${
+                        isActive
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'text-slate-300 hover:bg-slate-900/70 hover:text-amber-200'
+                      }`}
+                    >
+                      <Icon
+                        className={`h-5 w-5 shrink-0 ${
+                          isActive ? 'text-amber-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <span>{lang === 'ta' ? item.ta : item.en}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <main className="mx-auto max-w-lg px-4 pt-4">
         {activeTab === 'home' && (
           <HomeDashboard
             lang={lang}
+            bundle={bundle}
+            lunarPhase={lunarPhase}
+            lunarSource={lunarSource}
+            personalBird={personalBird}
+            pakshiPrefs={pakshiPrefs}
+            gowriSlots={gowriSlots}
+            nextDayFirstGowri={nextDayFirstGowri}
+            gowriLoading={gowriLoading}
+            gowriError={gowriError}
+            onToggleLunarPhase={(lp) => {
+              setLunarPhase(lp);
+              setLunarSource('manual');
+            }}
+            onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
+
+        {activeTab === 'neramKuri' && (
+          <NeramKuriPage
+            lang={lang}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            latitude={location.latitude}
+            longitude={location.longitude}
+            timezone={location.timezone}
             bundle={bundle}
             lunarPhase={lunarPhase}
             lunarSource={lunarSource}
