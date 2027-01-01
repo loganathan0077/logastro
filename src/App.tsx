@@ -164,15 +164,22 @@ export function App() {
       {/* Top App Bar */}
       <header className="sticky top-0 z-40 border-b border-amber-500/15 bg-[#070B19]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-amber-300">
-              {lang === 'ta' ? 'காலச்சக்கரம்' : 'KAALA CHAKRAM'}
-            </h1>
-            <p className="text-[11px] text-slate-400">
-              {lang === 'ta'
-                ? `${BIRD_LABELS[personalBird].ta} • ${location.name_ta}`
-                : `${BIRD_LABELS[personalBird].en.split(' ')[0]} • ${location.name}`}
-            </p>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/images/kaala-chakram-yantra.jpg"
+              alt="காலச்சக்கரம்"
+              className="h-8 w-8 shrink-0 rounded-lg border border-amber-500/30 bg-[#050A1F] object-contain"
+            />
+            <div>
+              <h1 className="text-base font-bold tracking-tight text-amber-300">
+                {lang === 'ta' ? 'காலச்சக்கரம்' : 'KAALA CHAKRAM'}
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {lang === 'ta'
+                  ? `${BIRD_LABELS[personalBird].ta} • ${location.name_ta}`
+                  : `${BIRD_LABELS[personalBird].en.split(' ')[0]} • ${location.name}`}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
