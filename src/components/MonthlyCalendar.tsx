@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getTamilDate } from '../services/tamilCalendarService';
 import { getLocalDateString } from '../services/solarService';
 import {
@@ -31,6 +31,8 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
 }) => {
   const [viewYear, setViewYear] = useState<number>(() => Number(selectedDate.slice(0, 4)));
   const [viewMonth, setViewMonth] = useState<number>(() => Number(selectedDate.slice(5, 7)) - 1);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [yearInput, setYearInput] = useState<string>(() => selectedDate.slice(0, 4));
   const [activeCategory, setActiveCategory] = useState<CalendarEventCategory | 'all'>('all');
   const [customEvents, setCustomEvents] = useState<CalendarEventItem[]>([]);
 
@@ -129,7 +131,17 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
     <div className="rounded-2xl border border-amber-500/20 bg-[#0F172A] p-4 shadow-lg">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-base font-bold text-amber-300">{monthLabel}</h3>
+        <button
+          type="button"
+          onClick={() => {
+            setYearInput(String(viewYear));
+            setPickerOpen((prev) => !prev);
+          }}
+          className="flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-base font-bold text-amber-300 hover:bg-amber-500/20"
+        >
+          <span>{monthLabel}</span>
+          <ChevronDown className={`h-4 w-4 transition-transform ${pickerOpen ? 'rotate-180' : ''}`} />
+        </button>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -149,6 +161,84 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Month & Year Picker */}
+      {pickerOpen && (
+        <div className="mb-3 rounded-xl border border-amber-500/30 bg-slate-900/90 p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const y = Math.max(1900, viewYear - 1);
+                setViewYear(y);
+                setYearInput(String(y));
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:border-amber-400"
+            >
+              -1
+            </button>
+            <input
+              type="number"
+              min={1900}
+              max={2100}
+              value={yearInput}
+              onChange={(e) => {
+                setYearInput(e.target.value);
+                const parsed = Number(e.target.value);
+                if (Number.isInteger(parsed) && parsed >= 1900 && parsed <= 2100) {
+                  setViewYear(parsed);
+                }
+              }}
+              aria-label="Select year"
+              className="w-24 rounded-lg border border-amber-500/40 bg-slate-950 px-2 py-1 text-center font-mono text-sm font-bold text-amber-300 focus:border-amber-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const y = Math.min(2100, viewYear + 1);
+                setViewYear(y);
+                setYearInput(String(y));
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:border-amber-400"
+            >
+              +1
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 text-xs">
+            {[
+              'ஜனவரி',
+              'பிப்ரவரி',
+              'மார்ச்',
+              'ஏப்ரல்',
+              'மே',
+              'ஜூன்',
+              'ஜூலை',
+              'ஆகஸ்ட்',
+              'செப்டம்பர்',
+              'அக்டோபர்',
+              'நவம்பர்',
+              'டிசம்பர்',
+            ].map((mName, idx) => (
+              <button
+                key={mName}
+                type="button"
+                onClick={() => {
+                  setViewMonth(idx);
+                  setPickerOpen(false);
+                }}
+                className={`rounded-lg border py-1.5 font-semibold transition-colors ${
+                  viewMonth === idx
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-amber-500/40'
+                }`}
+              >
+                {mName}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Category Filter Pills */}
       <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 text-[10px]">

@@ -67,6 +67,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [inspectedMs, setInspectedMs] = useState<number | null>(null);
+  const [yantraError, setYantraError] = useState(false);
   const [allBirdsSlots, setAllBirdsSlots] = useState<AllBirdsSlotsMap | null>(null);
   const [allBirdsLoading, setAllBirdsLoading] = useState<boolean>(false);
 
@@ -180,6 +181,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <div className="space-y-4">
+      {!neramKuriMode && !yantraError && (
+        <div className="flex justify-center">
+          <img
+            src="/images/kaala-chakram-yantra.jpg"
+            alt="காலச்சக்கரம்"
+            loading="eager"
+            decoding="async"
+            onError={() => setYantraError(true)}
+            className="w-full max-w-[260px] sm:max-w-[300px] aspect-square object-contain rounded-2xl border border-amber-500/20 bg-[#050A1F] shadow-lg"
+          />
+        </div>
+      )}
       {/* Location & Live Clock Header */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
