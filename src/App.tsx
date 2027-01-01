@@ -317,6 +317,10 @@ export function App() {
               setLunarSource('manual');
             }}
             onNavigate={(tab) => setActiveTab(tab)}
+            onUpdatePakshiPrefs={(next) => {
+              setPakshiPrefs(next);
+              savePersonalPakshiPrefs(next);
+            }}
           />
         )}
         {activeTab === 'calendar' && (

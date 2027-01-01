@@ -1,5 +1,6 @@
 import React from 'react';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
+import { PersonalPakshiCard } from '../components/PersonalPakshiCard';
 import { HomeDashboard } from './HomeDashboard';
 import type { BirdCode, Language, LunarPhase } from '../types/panchapakshi';
 import type { DailyCalculationBundle } from '../services/calculationOrchestrator';
@@ -24,6 +25,7 @@ interface NeramKuriPageProps {
   gowriError: string | null;
   onToggleLunarPhase: (lp: LunarPhase) => void;
   onNavigate: (tab: 'calendar' | 'panchapakshi' | 'hora' | 'gowri') => void;
+  onUpdatePakshiPrefs: (next: PersonalPakshiPrefs) => void;
 }
 
 export const NeramKuriPage: React.FC<NeramKuriPageProps> = ({
@@ -44,6 +46,7 @@ export const NeramKuriPage: React.FC<NeramKuriPageProps> = ({
   gowriError,
   onToggleLunarPhase,
   onNavigate,
+  onUpdatePakshiPrefs,
 }) => {
   return (
     <div className="space-y-4">
@@ -60,6 +63,13 @@ export const NeramKuriPage: React.FC<NeramKuriPageProps> = ({
         latitude={latitude}
         longitude={longitude}
         timezone={timezone}
+      />
+
+      <PersonalPakshiCard
+        lang={lang}
+        personalBird={personalBird}
+        pakshiPrefs={pakshiPrefs}
+        onUpdatePrefs={onUpdatePakshiPrefs}
       />
 
       <HomeDashboard

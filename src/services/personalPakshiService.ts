@@ -1,6 +1,6 @@
 import type { BirdCode, LunarPhase } from '../types/panchapakshi';
 
-export type PakshiSelectionMethod = 'nakshatra' | 'akshara';
+export type PakshiSelectionMethod = 'direct' | 'nakshatra' | 'akshara';
 
 export interface NakshatraOption {
   id: string;
@@ -75,6 +75,7 @@ const AKSHARA_THEIPIRAI: Record<AksharaLetter, BirdCode> = {
 
 export interface PersonalPakshiPrefs {
   method: PakshiSelectionMethod;
+  directBird?: BirdCode;
   nakshatraId: string;
   aksharaName: string;
   aksharaLetter: AksharaLetter;
@@ -82,6 +83,7 @@ export interface PersonalPakshiPrefs {
 
 export const DEFAULT_PERSONAL_PAKSHI_PREFS: PersonalPakshiPrefs = {
   method: 'nakshatra',
+  directBird: 'vallooru',
   nakshatraId: 'ashwini',
   aksharaName: '',
   aksharaLetter: 'அ',
@@ -121,6 +123,9 @@ export function resolvePersonalBird(
   prefs: PersonalPakshiPrefs,
   lunarPhase: LunarPhase,
 ): BirdCode {
+  if (prefs.method === 'direct') {
+    return prefs.directBird ?? 'vallooru';
+  }
   if (prefs.method === 'nakshatra') {
     return getBirdForNakshatra(prefs.nakshatraId);
   }
