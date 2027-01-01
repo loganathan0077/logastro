@@ -200,7 +200,7 @@ export async function calculateVallooruIntervals(params: {
       await Promise.all([
         supabase
           .from('pp_source_schedules')
-          .select('part_ta, slot_index, activity_ta, fill_hex, padupakshi_raw')
+          .select('part_ta, slot_index, activity_ta, fill_hex, colour_note_ta, padupakshi_raw')
           .eq('bird_ta', birdTa)
           .eq('lunar_phase_ta', lunarPhase)
           .eq('weekday_ta', weekdayTa)
@@ -237,10 +237,10 @@ export async function calculateVallooruIntervals(params: {
     dayActivities = dayRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
     nightActivities = nightRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
 
-    paduDay = dayRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'padupakshi');
-    paduNight = nightRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'padupakshi');
-    adhikaraDay = dayRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'adhikara');
-    adhikaraNight = nightRows.some((r) => classifyPadupakshiRaw(r.padupakshi_raw) === 'adhikara');
+    paduDay = dayRows.some((r) => r.padupakshi_raw?.trim() === 'ஆம்');
+    paduNight = nightRows.some((r) => r.padupakshi_raw?.trim() === 'ஆம்');
+    adhikaraDay = dayRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
+    adhikaraNight = nightRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
   } else {
     dayActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].day;
     nightActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].night;

@@ -119,6 +119,23 @@ describe('All-Birds Pancha Pakshi Current Activity', () => {
     expect(fullDay.paduNight).toEqual(['kozhi']);
   });
 
+  it('identifies வல்லூறு as Adhikara Pakshi for Friday + Theipirai + Daytime (colour_note_ta = ஆம்)', async () => {
+    const sunrise = new Date('2027-01-01T01:09:30.000Z');
+    const sunset = new Date('2027-01-01T12:40:00.000Z');
+    const nextSunrise = new Date('2027-01-02T01:10:00.000Z');
+
+    const friTheipirai = await calculateAllBirdsIntervals({
+      sunrise,
+      sunset,
+      nextSunrise,
+      weekdayIndex: 5, // Friday
+      lunarPhase: 'theipirai',
+    });
+
+    const fullDay = getAllBirdsFullDayClassifications(friTheipirai);
+    expect(fullDay.adhikaraDay).toContain('vallooru');
+  });
+
   it('classifies padupakshi_raw states (ஆம் -> padupakshi, இல்லை -> adhikara, சரிபார்க்கப்படவில்லை/null -> unverified)', () => {
     expect(classifyPadupakshiRaw('ஆம்')).toBe('padupakshi');
     expect(classifyPadupakshiRaw('இல்லை')).toBe('adhikara');
