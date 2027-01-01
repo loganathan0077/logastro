@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Clock, Compass, Menu, Settings, Sparkles, X } from 'lucide-react';
+import { Clock, Compass, Menu, Settings, Sparkles, Star, X } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { HomeDashboard } from './pages/HomeDashboard';
 import { DailyCalendarPage } from './pages/DailyCalendarPage';
 import { NeramKuriPage } from './pages/NeramKuriPage';
+import { BirthCalculatorPage } from './pages/BirthCalculatorPage';
 import { PanchapakshiPage } from './pages/PanchapakshiPage';
 import { HoraPage } from './pages/HoraPage';
 import { GowriPanchangamPage } from './pages/GowriPanchangamPage';
@@ -246,6 +247,7 @@ export function App() {
                     { id: 'panchapakshi', ta: 'பட்சி', en: 'Pakshi', icon: Compass },
                     { id: 'hora', ta: 'ஹோரை', en: 'Hora', icon: Clock },
                     { id: 'gowri', ta: 'கௌரி', en: 'Gowri', icon: Sparkles },
+                    { id: 'birthCalculator', ta: 'பிறப்பு ஜாதகம்', en: 'Birth Calculator', icon: Star },
                     { id: 'settings', ta: 'அமைப்புகள்', en: 'Settings', icon: Settings },
                   ] as const
                 ).map((item) => {
@@ -330,6 +332,8 @@ export function App() {
             }}
           />
         )}
+        {activeTab === 'birthCalculator' && <BirthCalculatorPage lang={lang} />}
+
         {activeTab === 'calendar' && (
           <DailyCalendarPage
             lang={lang}

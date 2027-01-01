@@ -27,6 +27,7 @@ export type NavTab =
   | 'home'
   | 'calendar'
   | 'neramKuri'
+  | 'birthCalculator'
   | 'panchapakshi'
   | 'hora'
   | 'gowri'

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Clock, Home } from 'lucide-react';
+import { Calendar, Clock, Home, Sparkles } from 'lucide-react';
 import type { Language, NavTab } from '../types/panchapakshi';
 
 interface BottomNavProps {
@@ -17,6 +17,7 @@ const NAV_ITEMS: Array<{
   { id: 'home', ta: 'முகப்பு', en: 'Home', icon: Home },
   { id: 'calendar', ta: 'தினசரி', en: 'Calendar', icon: Calendar },
   { id: 'neramKuri', ta: 'நேரம் குறி', en: 'Neram Kuri', icon: Clock },
+  { id: 'birthCalculator', ta: 'ஜாதகம்', en: 'Jathagam', icon: Sparkles },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect, lang }) => {
@@ -25,7 +26,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect, lang 
       aria-label="Primary Navigation"
       className="fixed bottom-0 inset-x-0 z-50 border-t border-amber-500/20 bg-[#0B1124]/95 backdrop-blur-md pb-safe"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-3 items-center gap-1 px-2 py-1.5 sm:py-2">
+      <div className="mx-auto grid max-w-lg grid-cols-4 items-center gap-1 px-2 py-1.5 sm:py-2">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
