@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, MapPin, Sparkles, Star } from 'lucide-react';
+import { Calendar, FileDown, MapPin, Sparkles, Star } from 'lucide-react';
 import {
   ACTIVITY_LABELS,
   BIRD_LABELS,
@@ -9,10 +9,12 @@ import {
 import {
   BIRTH_PLACE_PRESETS,
   calculateBirthDetails,
+  RASI_LIST,
   type BirthCalculationResult,
 } from '../services/birthCalculatorService';
 import { CombinedLiveTimeline } from '../components/CombinedLiveTimeline';
 import { SouthIndianChart } from '../components/SouthIndianChart';
+import { exportBirthJathagamPdf } from '../utils/birthJathagamPdf';
 import type { Language } from '../types/panchapakshi';
 
 interface BirthCalculatorPageProps {
@@ -207,6 +209,16 @@ export const BirthCalculatorPage: React.FC<BirthCalculatorPageProps> = ({ lang }
       {/* Results Dashboard */}
       {result && (
         <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => exportBirthJathagamPdf(result, placeName)}
+              className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              <span>PDF ஆக சேமிக்கவும்</span>
+            </button>
+          </div>
           {/* A. Birth Astrology Details */}
           <section className="rounded-2xl border border-amber-500/30 bg-[#0F172A] p-4 shadow-lg space-y-2.5">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
@@ -234,6 +246,18 @@ export const BirthCalculatorPage: React.FC<BirthCalculatorPageProps> = ({ lang }
                 </p>
                 <p className="mt-0.5 font-bold text-emerald-300">
                   {lang === 'ta' ? result.rasi.ta : result.rasi.en}
+                </p>
+              </div>
+              <div className="col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-2.5">
+                <p className="text-[10px] text-slate-400">
+                  {lang === 'ta' ? 'லக்னம் (Lagnam / Ascendant)' : 'Lagna (Ascendant)'}
+                </p>
+                <p className="mt-0.5 font-bold text-amber-300">
+                  {(() => {
+                    const lagna = result.chartBodies.find((b) => b.isLagna);
+                    const rasi = lagna ? RASI_LIST[lagna.d1Rasi] : null;
+                    return rasi ? (lang === 'ta' ? rasi.ta : rasi.en) : '--';
+                  })()}
                 </p>
               </div>
             </div>
