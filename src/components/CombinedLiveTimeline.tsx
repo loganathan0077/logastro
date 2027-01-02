@@ -73,7 +73,7 @@ const HORA_SHORT_TA: Record<PlanetCode, string> = {
   mars: 'செவ்',
 };
 
-const GOWRI_COLORS: Record<string, string> = {
+export const GOWRI_COLORS: Record<string, string> = {
   AMIRTHAM: 'bg-emerald-600/85 text-white',
   LABAM: 'bg-amber-400/85 text-slate-950',
   DHANAM: 'bg-blue-600/85 text-white',
@@ -83,6 +83,11 @@ const GOWRI_COLORS: Record<string, string> = {
   SORAM: 'bg-orange-500/85 text-slate-950',
   VISHAM: 'bg-purple-700/85 text-white',
 };
+
+export function getGowriColorClass(activityCode: string): string {
+  const key = activityCode.trim().toUpperCase();
+  return GOWRI_COLORS[key] ?? GOWRI_COLORS[activityCode] ?? 'bg-slate-700 text-white';
+}
 
 export function computeTimelinePercent(
   timeMs: number,
@@ -433,7 +438,7 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
                     <div
                       key={`g-${slot.part}-${slot.slotIndex}`}
                       style={{ left: `${left}%`, width: `${width}%` }}
-                      className={`absolute top-0 bottom-0 flex items-center justify-center border-r border-slate-950/60 text-[9px] font-semibold truncate px-0.5 ${GOWRI_COLORS[slot.activityCode] ?? 'bg-slate-700 text-white'}`}
+                      className={`absolute top-0 bottom-0 flex items-center justify-center border-r border-slate-950/60 text-[9px] font-semibold truncate px-0.5 ${getGowriColorClass(slot.activityCode)}`}
                       title={`${slot.nameTa} (${formatTimeInZone(slot.startAt, timezone, lang, false)} - ${formatTimeInZone(slot.endAt, timezone, lang, false)})`}
                     >
                       {slot.nameTa}

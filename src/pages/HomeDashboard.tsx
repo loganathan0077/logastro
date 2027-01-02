@@ -382,7 +382,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {gowriError && (
           <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-[11px] text-rose-300">
-            {gowriError}
+            {lang === 'ta'
+              ? 'கௌரி பஞ்சாங்கம் கணக்கிடுவதில் தற்காலிக சிக்கல்.'
+              : 'Unable to calculate Gowri Panchangam right now.'}
           </div>
         )}
 

@@ -11,7 +11,7 @@ import {
 } from './solarService';
 import { calculateAstronomicalLunarPhase } from './lunarPhaseService';
 import { NAKSHATRA_LIST } from './personalPakshiService';
-import { calculateGowriSlots, type GowriSlot } from './gowriEngine';
+import type { GowriSlot } from './gowriEngine';
 import type { ActivityCode, BirdCode, HoraSlot, LunarPhase, PanchapakshiSlot } from '../types/panchapakshi';
 
 export const RASI_LIST: Array<{ id: number; ta: string; en: string }> = [
@@ -55,6 +55,7 @@ export interface BirthInput {
   latitude: number;
   longitude: number;
   timezone: string;
+  manualBird?: BirdCode | null;
 }
 
 export interface ChartBodyPosition {
@@ -234,7 +235,9 @@ export async function calculateBirthDetails(
     throw new Error('Unable to determine lunar phase for the birth date.');
   }
 
-  const [dailyBundle, allBirdsSlots, gowriSlots] = await Promise.all([
+  const effectiveBird: BirdCode = input.manualBird ?? nakshatra.bird;
+
+  const [dailyBundle, allBirdsSlots] = await Promise.all([
     runDailyCalculation({
       location: {
         id: 'birth-location',
@@ -247,7 +250,7 @@ export async function calculateBirthDetails(
       },
       calcDate: astroDate,
       lunarPhase,
-      birdCode: nakshatra.bird,
+      birdCode: effectiveBird,
     }),
     calculateAllBirdsIntervals({
       sunrise: solar.sunrise,
@@ -256,18 +259,13 @@ export async function calculateBirthDetails(
       weekdayIndex,
       lunarPhase,
     }),
-    calculateGowriSlots({
-      sunrise: solar.sunrise,
-      sunset: solar.sunset,
-      nextSunrise: solar.nextSunrise,
-      weekdayIndex,
-    }),
   ]);
+  const gowriSlots: GowriSlot[] = [];
   const horaSlots = dailyBundle.horaSlots;
 
   const birthMs = birthUtc.getTime();
   const currentAll = getAllBirdsCurrentActivity(allBirdsSlots, birthMs);
-  const birthBirdEntry = currentAll.find((b) => b.birdCode === nakshatra.bird);
+  const birthBirdEntry = currentAll.find((b) => b.birdCode === effectiveBird);
   const { adhikaraBirds, padupakshiBirds } =
     getAllBirdsPeriodClassifications(currentAll);
 
@@ -293,7 +291,7 @@ export async function calculateBirthDetails(
     rasi,
     weekdayIndex,
     lunarPhase,
-    birthBird: nakshatra.bird,
+    birthBird: effectiveBird,
     birthBirdActivity: birthBirdEntry?.activity ?? null,
     birthBirdSlot: birthBirdEntry?.slot ?? null,
     adhikaraBirds,

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import ppSourceSchedules from '../data/pp_source_schedules.json';
 import type {
   ActivityCode,
   BirdCode,
@@ -242,14 +243,45 @@ export async function calculateVallooruIntervals(params: {
     adhikaraDay = dayRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
     adhikaraNight = nightRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
   } else {
-    dayActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].day;
-    nightActivities = OFFLINE_VALLOORU_ACTIVITIES[lunarPhase][weekdayIndex].night;
-    const padu = OFFLINE_PADUPAKSHI_MAP[lunarPhase][weekdayIndex] ?? { day: false, night: false };
-    const adhikara = OFFLINE_ADHIKARA_MAP[lunarPhase][weekdayIndex] ?? { day: false, night: false };
-    paduDay = padu.day;
-    paduNight = padu.night;
-    adhikaraDay = adhikara.day;
-    adhikaraNight = adhikara.night;
+    const weekdayTa = WEEKDAY_TA[weekdayIndex];
+    const offlineRows = (
+      ppSourceSchedules as Array<{
+        bird_ta: string;
+        lunar_phase_ta: string;
+        weekday_ta: string;
+        part_ta: string;
+        slot_index: number;
+        activity_ta: string;
+        colour_note_ta: string | null;
+        padupakshi_raw: string | null;
+      }>
+    ).filter(
+      (r) =>
+        r.bird_ta === birdTa &&
+        r.lunar_phase_ta === lunarPhase &&
+        r.weekday_ta === weekdayTa,
+    );
+
+    const dayRows = offlineRows
+      .filter((r) => r.part_ta === 'பகல்')
+      .sort((a, b) => a.slot_index - b.slot_index);
+    const nightRows = offlineRows
+      .filter((r) => r.part_ta === 'இரவு')
+      .sort((a, b) => a.slot_index - b.slot_index);
+
+    if (dayRows.length !== 5 || nightRows.length !== 5) {
+      throw new Error(
+        `Expected 5 day and 5 night offline rows for ${birdTa} ${lunarPhase} ${weekdayTa}, got ${dayRows.length} day and ${nightRows.length} night`,
+      );
+    }
+
+    dayActivities = dayRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
+    nightActivities = nightRows.map((r) => ACTIVITY_TA_TO_CODE[r.activity_ta]);
+
+    paduDay = dayRows.some((r) => r.padupakshi_raw?.trim() === 'ஆம்');
+    paduNight = nightRows.some((r) => r.padupakshi_raw?.trim() === 'ஆம்');
+    adhikaraDay = dayRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
+    adhikaraNight = nightRows.some((r) => r.colour_note_ta?.trim() === 'ஆம்');
   }
 
   const slots: PanchapakshiSlot[] = [];

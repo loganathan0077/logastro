@@ -49,6 +49,48 @@ export interface GowriSlot {
   descriptionEn: string;
 }
 
+const FALLBACK_GOWRI_ACTIVITIES: GowriActivityInfo[] = [
+  { activity_code: 'AMIRTHAM', name_ta: 'அமிர்தம்', name_en: 'Amirtham', classification: 'excellent', rating: 5, description_ta: 'மிகச் சிறந்த நேரம்', description_en: 'Most auspicious time' },
+  { activity_code: 'LABAM', name_ta: 'லாபம்', name_en: 'Labam', classification: 'good', rating: 4, description_ta: 'லாபகரமான நேரம்', description_en: 'Profitable & favourable' },
+  { activity_code: 'SUGAM', name_ta: 'சுகம்', name_en: 'Sugam', classification: 'good', rating: 4, description_ta: 'நன்மை தரும் நேரம்', description_en: 'Peaceful & good' },
+  { activity_code: 'DHANAM', name_ta: 'தனம்', name_en: 'Dhanam', classification: 'good', rating: 4, description_ta: 'செல்வம் சேரும் நேரம்', description_en: 'Wealth & prosperity' },
+  { activity_code: 'UTHI', name_ta: 'உத்தியோகம்', name_en: 'Uthi', classification: 'moderate', rating: 3, description_ta: 'முயற்சிகளுக்கு ஏற்ற நேரம்', description_en: 'Suitable for work & effort' },
+  { activity_code: 'SORAM', name_ta: 'சோரம்', name_en: 'Soram', classification: 'avoid', rating: 1, description_ta: 'தவிர்க்க வேண்டிய நேரம்', description_en: 'Time to avoid' },
+  { activity_code: 'ROGAM', name_ta: 'ரோகம்', name_en: 'Rogam', classification: 'avoid', rating: 1, description_ta: 'தவிர்க்க வேண்டிய நேரம்', description_en: 'Inauspicious / illness' },
+  { activity_code: 'VISHAM', name_ta: 'விஷம்', name_en: 'Visham', classification: 'avoid', rating: 1, description_ta: 'தவிர்க்க வேண்டிய நேரம்', description_en: 'Inauspicious / poison' },
+];
+
+// Traditional 7-weekday (0=Sun..6=Sat) x 8 day + 8 night Gowri Panchangam sequence
+const FALLBACK_DAY_SCHEDULES: Record<number, string[]> = {
+  0: ['UTHI', 'AMIRTHAM', 'ROGAM', 'LABAM', 'DHANAM', 'SORAM', 'VISHAM', 'SUGAM'],
+  1: ['AMIRTHAM', 'ROGAM', 'LABAM', 'DHANAM', 'SORAM', 'VISHAM', 'SUGAM', 'UTHI'],
+  2: ['ROGAM', 'LABAM', 'DHANAM', 'SORAM', 'VISHAM', 'SUGAM', 'UTHI', 'AMIRTHAM'],
+  3: ['LABAM', 'DHANAM', 'SORAM', 'VISHAM', 'SUGAM', 'UTHI', 'AMIRTHAM', 'ROGAM'],
+  4: ['DHANAM', 'SORAM', 'VISHAM', 'SUGAM', 'UTHI', 'AMIRTHAM', 'ROGAM', 'LABAM'],
+  5: ['SORAM', 'VISHAM', 'SUGAM', 'UTHI', 'AMIRTHAM', 'ROGAM', 'LABAM', 'DHANAM'],
+  6: ['VISHAM', 'SUGAM', 'UTHI', 'AMIRTHAM', 'ROGAM', 'LABAM', 'DHANAM', 'SORAM'],
+};
+
+const FALLBACK_NIGHT_SCHEDULES: Record<number, string[]> = {
+  0: ['SUGAM', 'VISHAM', 'SORAM', 'DHANAM', 'LABAM', 'ROGAM', 'AMIRTHAM', 'UTHI'],
+  1: ['UTHI', 'SUGAM', 'VISHAM', 'SORAM', 'DHANAM', 'LABAM', 'ROGAM', 'AMIRTHAM'],
+  2: ['AMIRTHAM', 'UTHI', 'SUGAM', 'VISHAM', 'SORAM', 'DHANAM', 'LABAM', 'ROGAM'],
+  3: ['ROGAM', 'AMIRTHAM', 'UTHI', 'SUGAM', 'VISHAM', 'SORAM', 'DHANAM', 'LABAM'],
+  4: ['LABAM', 'ROGAM', 'AMIRTHAM', 'UTHI', 'SUGAM', 'VISHAM', 'SORAM', 'DHANAM'],
+  5: ['DHANAM', 'LABAM', 'ROGAM', 'AMIRTHAM', 'UTHI', 'SUGAM', 'VISHAM', 'SORAM'],
+  6: ['SORAM', 'DHANAM', 'LABAM', 'ROGAM', 'AMIRTHAM', 'UTHI', 'SUGAM', 'VISHAM'],
+};
+
+function getFallbackSchedules(weekdayIndex: number) {
+  const wd = ((weekdayIndex % 7) + 7) % 7;
+  const dayCodes = FALLBACK_DAY_SCHEDULES[wd] ?? FALLBACK_DAY_SCHEDULES[0];
+  const nightCodes = FALLBACK_NIGHT_SCHEDULES[wd] ?? FALLBACK_NIGHT_SCHEDULES[0];
+  return [
+    ...dayCodes.map((code, idx) => ({ period: 'day', slot_index: idx + 1, activity_code: code })),
+    ...nightCodes.map((code, idx) => ({ period: 'night', slot_index: idx + 1, activity_code: code })),
+  ];
+}
+
 /**
  * Calculates the 16 Gowri Panchangam intervals (8 daytime + 8 nighttime)
  * for a given local date's sunrise, sunset, next-day sunrise, and sunset weekdayIndex.
@@ -61,36 +103,42 @@ export async function calculateGowriSlots(params: {
 }): Promise<GowriSlot[]> {
   const { sunrise, sunset, nextSunrise, weekdayIndex } = params;
 
-  if (!supabase) {
-    throw new Error('Supabase client is not configured for Gowri Panchangam.');
-  }
+  let activities: GowriActivityInfo[] = FALLBACK_GOWRI_ACTIVITIES;
+  let schedules: Array<{ period: string; slot_index: number; activity_code: string }> =
+    getFallbackSchedules(weekdayIndex);
 
-  const [{ data: activities, error: actErr }, { data: schedules, error: schedErr }] =
-    await Promise.all([
-      supabase
-        .from('pp_gowri_activities')
-        .select('activity_code, name_ta, name_en, classification, rating, description_ta, description_en'),
-      supabase
-        .from('pp_gowri_source_schedules')
-        .select('period, slot_index, activity_code')
-        .eq('weekday_index', weekdayIndex)
-        .order('slot_index', { ascending: true }),
-    ]);
+  if (supabase) {
+    try {
+      const [{ data: actData, error: actErr }, { data: schedData, error: schedErr }] =
+        await Promise.all([
+          supabase
+            .from('pp_gowri_activities')
+            .select('activity_code, name_ta, name_en, classification, rating, description_ta, description_en'),
+          supabase
+            .from('pp_gowri_source_schedules')
+            .select('period, slot_index, activity_code')
+            .eq('weekday_index', weekdayIndex)
+            .order('slot_index', { ascending: true }),
+        ]);
 
-  if (actErr) {
-    throw new Error(`Failed to load pp_gowri_activities: ${actErr.message}`);
-  }
-  if (schedErr) {
-    throw new Error(`Failed to load pp_gowri_source_schedules: ${schedErr.message}`);
-  }
-  if (!schedules || schedules.length !== 16) {
-    throw new Error(
-      `Expected 16 Gowri schedule rows for weekday ${weekdayIndex}, got ${schedules?.length ?? 0}`,
-    );
+      if (!actErr && !schedErr && actData && actData.length > 0 && schedData && schedData.length === 16) {
+        activities = actData as GowriActivityInfo[];
+        schedules = schedData as Array<{ period: string; slot_index: number; activity_code: string }>;
+      } else {
+        console.warn('Gowri Supabase query incomplete or failed; using local fallback schedule.', {
+          actErr,
+          schedErr,
+        });
+      }
+    } catch (err) {
+      console.warn('Gowri Supabase fetch failed; using local fallback schedule.', err);
+    }
+  } else {
+    console.warn('Supabase client not configured; using local fallback Gowri schedule.');
   }
 
   const actMap = new Map<string, GowriActivityInfo>(
-    (activities ?? []).map((a) => [a.activity_code, a as GowriActivityInfo]),
+    activities.map((a) => [a.activity_code, a]),
   );
 
   const dayStepMs = (sunset.getTime() - sunrise.getTime()) / 8;
