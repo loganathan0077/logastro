@@ -11,7 +11,7 @@ import {
 } from './solarService';
 import { calculateAstronomicalLunarPhase } from './lunarPhaseService';
 import { NAKSHATRA_LIST } from './personalPakshiService';
-import type { GowriSlot } from './gowriEngine';
+import { calculateGowriSlots, type GowriSlot } from './gowriEngine';
 import type { ActivityCode, BirdCode, HoraSlot, LunarPhase, PanchapakshiSlot } from '../types/panchapakshi';
 
 export const RASI_LIST: Array<{ id: number; ta: string; en: string }> = [
@@ -237,7 +237,7 @@ export async function calculateBirthDetails(
 
   const effectiveBird: BirdCode = input.manualBird ?? nakshatra.bird;
 
-  const [dailyBundle, allBirdsSlots] = await Promise.all([
+  const [dailyBundle, allBirdsSlots, gowriSlots] = await Promise.all([
     runDailyCalculation({
       location: {
         id: 'birth-location',
@@ -259,8 +259,13 @@ export async function calculateBirthDetails(
       weekdayIndex,
       lunarPhase,
     }),
+    calculateGowriSlots({
+      sunrise: solar.sunrise,
+      sunset: solar.sunset,
+      nextSunrise: solar.nextSunrise,
+      weekdayIndex,
+    }),
   ]);
-  const gowriSlots: GowriSlot[] = [];
   const horaSlots = dailyBundle.horaSlots;
 
   const birthMs = birthUtc.getTime();

@@ -489,18 +489,20 @@ export const CombinedLiveTimeline: React.FC<CombinedLiveTimelineProps> = ({
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-amber-300">
             {lang === 'ta' ? 'தேர்ந்தெடுத்த நேரம்:' : 'Selected Time:'}{' '}
-            <span className="font-mono text-amber-100">{inspectLabel}</span>
+            <span className="font-mono text-amber-100">{inspectLabel.toUpperCase()}</span>
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setInspectMs(null);
-              onInspectTimeChange?.(null);
-            }}
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
-          >
-            {lang === 'ta' ? 'தற்போதைய நேரம்' : 'Current Time'}
-          </button>
+          {onInspectTimeChange && (
+            <button
+              type="button"
+              onClick={() => {
+                setInspectMs(null);
+                onInspectTimeChange?.(null);
+              }}
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20"
+            >
+              {lang === 'ta' ? 'தற்போதைய நேரம்' : 'Current Time'}
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
