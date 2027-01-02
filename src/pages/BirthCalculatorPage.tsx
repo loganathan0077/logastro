@@ -23,6 +23,7 @@ import {
 } from '../services/birthProfileService';
 import { CombinedLiveTimeline } from '../components/CombinedLiveTimeline';
 import { SouthIndianChart } from '../components/SouthIndianChart';
+import { BhavaDetailsSection } from '../components/BhavaDetailsSection';
 import { SavedBirthProfilesPage } from './SavedBirthProfilesPage';
 import { exportBirthJathagamPdf } from '../utils/birthJathagamPdf';
 import type { Language } from '../types/panchapakshi';
@@ -909,6 +910,8 @@ export const BirthCalculatorPage: React.FC<BirthCalculatorPageProps> = ({ lang }
               </p>
             </div>
           </section>
+
+          <BhavaDetailsSection result={result} lang={lang} />
 
           {/* C. Integrated Timeline Chart at Birth Time */}
           <CombinedLiveTimeline
